@@ -1,5 +1,6 @@
 import React, { useEffect, useState, useRef } from "react";
-import { router, useForm, usePage } from "@inertiajs/react";
+import { Link, router, useForm, usePage } from "@inertiajs/react";
+import { QRCodeSVG } from "qrcode.react";
 import {
     Boxes,
     FileSpreadsheet,
@@ -134,9 +135,53 @@ const config = {
     },
 };
 
+/** Mencetak label 50 × 30 mm berisi QR kode barang. */
+function printLabel(item) {
+    const qr = document.querySelector("#printable-barcode-sticker svg");
+    const win = window.open("", "", "width=500,height=400");
+    if (!qr || !win) {
+        win?.close();
+        alert("Jendela cetak diblokir browser. Izinkan pop-up untuk situs ini, lalu coba lagi.");
+        return;
+    }
+
+    const { document: doc } = win;
+    const add = (parent, tag, text = "", className = "") => {
+        const element = doc.createElement(tag);
+        element.textContent = text;
+        element.className = className;
+        parent.appendChild(element);
+        return element;
+    };
+
+    doc.title = `Label ${item.kode_barang}`;
+    add(
+        doc.head,
+        "style",
+        `@page { size: 50mm 30mm; margin: 0; }
+        * { box-sizing: border-box; margin: 0; }
+        body { width: 50mm; height: 30mm; padding: 2mm; display: flex; align-items: center; gap: 2mm; font-family: sans-serif; color: #000; }
+        svg { width: 24mm; height: 24mm; flex-shrink: 0; }
+        div { min-width: 0; overflow-wrap: anywhere; }
+        p { font-size: 6pt; line-height: 1.25; }
+        .kode { font: bold 9pt monospace; margin: 1mm 0; }
+        .nama { font-weight: bold; max-height: 3.75em; overflow: hidden; }`,
+    );
+    doc.body.appendChild(doc.importNode(qr, true));
+    const info = add(doc.body, "div");
+    add(info, "p", "PT Besmindo Materi Sewatama");
+    add(info, "p", item.kode_barang, "kode");
+    add(info, "p", item.nama_barang, "nama");
+    add(info, "p", `Rak: ${item.lokasi_rak || "Utama"}`);
+
+    win.focus();
+    win.print();
+    win.close();
+}
+
 function MasterDialog({ kind, item, open, onOpenChange }) {
     const cfg = config[kind];
-    const { data, setData, post, put, processing, errors, reset, clearErrors } =
+    const { data, setData, post, put, transform, processing, errors, reset, clearErrors } =
         useForm(cfg.defaults);
 
     useEffect(() => {
@@ -165,8 +210,11 @@ function MasterDialog({ kind, item, open, onOpenChange }) {
         };
 
         if (item) {
+            // Stok hanya diubah lewat Penyesuaian Stok agar perubahannya tercatat.
+            transform(({ stok_ready, ...rest }) => rest);
             put(`${cfg.endpoint}/${item.id}`, options);
         } else {
+            transform((values) => values);
             post(cfg.endpoint, options);
         }
     };
@@ -182,7 +230,7 @@ function MasterDialog({ kind, item, open, onOpenChange }) {
                         </DialogTitle>
                         <DialogDescription>
                             {item
-                                ? `Perbarui spesifikasi katalog dan saldo ketersediaan fisik stok untuk kode [${item.kode_barang || "—"}].`
+                                ? `Perbarui spesifikasi katalog untuk kode [${item.kode_barang || "—"}].`
                                 : "Daftarkan peralatan baru ke dalam katalog Master Barang Besmindo."}
                         </DialogDescription>
                     </DialogHeader>
@@ -273,12 +321,25 @@ function MasterDialog({ kind, item, open, onOpenChange }) {
                                 <Field
                                     label="Stok Siap Pakai (Ready)"
                                     error={errors.stok_ready}
-                                    required
-                                    hint="Kuantitas fisik siap pakai di rak gudang saat ini"
+                                    required={!item}
+                                    hint={
+                                        item ? (
+                                            <>
+                                                Ubah stok melalui menu{" "}
+                                                <Link href={urls.opname} className="font-medium text-primary underline">
+                                                    Penyesuaian Stok
+                                                </Link>
+                                            </>
+                                        ) : (
+                                            "Kuantitas fisik siap pakai di rak gudang saat ini"
+                                        )
+                                    }
                                 >
                                     <Input
                                         type="number"
                                         min={0}
+                                        max={1000000}
+                                        disabled={!!item}
                                         value={data.stok_ready ?? ""}
                                         onChange={(e) => setData("stok_ready", e.target.value === "" ? "" : Number(e.target.value))}
                                         placeholder="0"
@@ -294,6 +355,7 @@ function MasterDialog({ kind, item, open, onOpenChange }) {
                                     <Input
                                         type="number"
                                         min={0}
+                                        max={1000000}
                                         value={data.min_stok ?? ""}
                                         onChange={(e) => setData("min_stok", e.target.value === "" ? "" : Number(e.target.value))}
                                         placeholder="0"
@@ -526,7 +588,7 @@ export default function MasterPage({
             autoReload={!open && !deleting}
             actions={
                 <div className="flex items-center gap-2">
-                    {kind === "barang" && (
+                    {kind === "barang" && canManage && (
                         <Button asChild variant="outline" size="sm">
                             <a href="/admin/barang/export" download>
                                 <FileSpreadsheet className="size-4 mr-1.5" />
@@ -671,7 +733,7 @@ export default function MasterPage({
                                                                 className="cursor-pointer"
                                                             >
                                                                 <QrCode className="mr-2 size-4 text-muted-foreground" />
-                                                                <span>Cetak Label Barcode</span>
+                                                                <span>Cetak Label QR</span>
                                                             </DropdownMenuItem>
                                                         )}
                                                         <DropdownMenuItem
@@ -764,13 +826,13 @@ export default function MasterPage({
                 </DialogContent>
             </Dialog>
 
-            {/* Cetak Label Barcode Dialog */}
+            {/* Cetak Label QR Dialog */}
             <Dialog open={!!barcodeItem} onOpenChange={(val) => !val && setBarcodeItem(null)}>
                 <DialogContent className="sm:max-w-sm">
                     <DialogHeader>
                         <DialogTitle className="flex items-center gap-2">
                             <QrCode className="size-5 text-primary" />
-                            Cetak Label Barcode
+                            Cetak Label QR
                         </DialogTitle>
                         <DialogDescription>
                             Label fisik standar untuk ditempelkan pada fisik barang atau rak gudang.
@@ -791,24 +853,17 @@ export default function MasterPage({
                                     Oilfield Equipment Management
                                 </p>
 
-                                {/* SVG Barcode Simulation */}
-                                <div className="my-2 flex justify-center items-center h-12 bg-white px-2 overflow-hidden">
-                                    <svg className="w-full h-10" viewBox="0 0 200 40" preserveAspectRatio="none">
-                                        {Array.from({ length: 48 }).map((_, i) => (
-                                            <rect
-                                                key={i}
-                                                x={i * 4.2}
-                                                y="0"
-                                                width={(i % 3 === 0 ? 2.5 : i % 2 === 0 ? 1.5 : 3.2)}
-                                                height="40"
-                                                fill="#0f172a"
-                                            />
-                                        ))}
-                                    </svg>
+                                <div className="my-2 flex justify-center bg-white">
+                                    <QRCodeSVG
+                                        value={barcodeItem.kode_barang}
+                                        size={112}
+                                        level="M"
+                                        marginSize={2}
+                                    />
                                 </div>
 
                                 <p className="font-mono text-sm font-extrabold tracking-widest text-slate-950 mt-1">
-                                    *{barcodeItem.kode_barang}*
+                                    {barcodeItem.kode_barang}
                                 </p>
 
                                 <div className="border-t border-slate-200 mt-2 pt-1.5 text-left">
@@ -833,29 +888,7 @@ export default function MasterPage({
                             Tutup
                         </Button>
                         <Button
-                            onClick={() => {
-                                const printContent = document.getElementById("printable-barcode-sticker");
-                                if (!printContent) return;
-                                const win = window.open("", "", "width=500,height=400");
-                                win.document.write(`
-                                    <html>
-                                        <head>
-                                            <title>Cetak Label - ${barcodeItem?.kode_barang}</title>
-                                            <style>
-                                                @page { margin: 2mm; size: 60mm 40mm; }
-                                                body { margin: 0; padding: 4px; font-family: sans-serif; text-align: center; }
-                                            </style>
-                                        </head>
-                                        <body>
-                                            ${printContent.outerHTML}
-                                            <script>
-                                                window.onload = function() { window.print(); window.close(); }
-                                            </script>
-                                        </body>
-                                    </html>
-                                `);
-                                win.document.close();
-                            }}
+                            onClick={() => printLabel(barcodeItem)}
                         >
                             <Printer className="size-4 mr-1.5" />
                             Cetak Stiker Sekarang

@@ -39,6 +39,7 @@ class HandleInertiaRequests extends Middleware
             ...parent::share($request),
             'auth' => [
                 'user' => $request->user()?->only(['id', 'name', 'email', 'role', 'departemen', 'aktif']),
+                'can_manage_inventory' => (bool) $request->user()?->canManageInventory(),
             ],
             'flash' => [
                 'success' => $request->session()->get('success'),

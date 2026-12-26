@@ -202,6 +202,7 @@ export default function Dashboard({
                                     ],
                                     ["Selesai", stats.wo_completed, "success"],
                                     ["Gagal", stats.wo_failed, "destructive"],
+                                    ["Dibatalkan", stats.wo_cancelled, "outline"],
                                 ].map(([label, value, variant]) => (
                                     <div
                                         key={label}

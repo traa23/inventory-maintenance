@@ -7,12 +7,18 @@ use App\Models\User;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
+use Illuminate\Support\Facades\RateLimiter;
+use Illuminate\Support\Str;
 use Illuminate\Validation\ValidationException;
 use Inertia\Inertia;
 use Inertia\Response;
 
 class AuthenticatedSessionController extends Controller
 {
+    private const int MAX_LOGIN_ATTEMPTS = 5;
+
+    private const int LOGIN_LOCKOUT_SECONDS = 60;
+
     public function create(): Response
     {
         return Inertia::render('Login');
@@ -25,19 +31,31 @@ class AuthenticatedSessionController extends Controller
             'password' => ['required', 'string'],
         ]);
 
+        $throttleKey = Str::transliterate(Str::lower($credentials['email']).'|'.$request->ip());
+        if (RateLimiter::tooManyAttempts($throttleKey, self::MAX_LOGIN_ATTEMPTS)) {
+            throw ValidationException::withMessages([
+                'email' => 'Terlalu banyak percobaan masuk. Silakan coba lagi dalam '.RateLimiter::availableIn($throttleKey).' detik.',
+            ]);
+        }
+
         $user = User::where('email', $credentials['email'])->first();
         if ($user && ! $user->aktif) {
+            RateLimiter::hit($throttleKey, self::LOGIN_LOCKOUT_SECONDS);
+
             throw ValidationException::withMessages([
                 'email' => 'Akun pengguna ini berstatus non-aktif. Silakan hubungi Administrator untuk pengaktifan kembali.',
             ]);
         }
 
         if (! Auth::attempt([...$credentials, 'aktif' => true], $request->boolean('remember'))) {
+            RateLimiter::hit($throttleKey, self::LOGIN_LOCKOUT_SECONDS);
+
             throw ValidationException::withMessages([
                 'email' => 'Kombinasi alamat email atau kata sandi yang Anda masukkan tidak sesuai.',
             ]);
         }
 
+        RateLimiter::clear($throttleKey);
         $request->session()->regenerate();
 
         return redirect()->intended(route('dashboard'));

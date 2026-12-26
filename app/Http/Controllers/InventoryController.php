@@ -31,6 +31,9 @@ use Symfony\Component\HttpFoundation\StreamedResponse;
  */
 class InventoryController extends Controller
 {
+    /** Highest quantity accepted by any stock input. */
+    private const int MAX_STOCK = 1_000_000;
+
     public function __construct(private readonly InventoryService $inventory) {}
 
     /**
@@ -131,14 +134,14 @@ class InventoryController extends Controller
     {
         $id = $this->user($request);
         $data = $request->validate([
-            'kode_barang' => ['required', 'string', 'max:255', 'unique:master_barangs,kode_barang'],
+            'kode_barang' => ['required', 'string', 'max:100', 'unique:master_barangs,kode_barang'],
             'nama_barang' => ['required', 'string', 'max:255'],
             'part_number' => ['nullable', 'string', 'max:100'],
-            'kategori' => ['nullable', 'string', 'max:255'],
-            'satuan' => ['required', 'string', 'max:255'],
-            'spesifikasi' => ['nullable', 'string'],
-            'stok_ready' => ['sometimes', 'integer', 'min:0'],
-            'min_stok' => ['sometimes', 'integer', 'min:0'],
+            'kategori' => ['nullable', 'string', 'max:100'],
+            'satuan' => ['required', 'string', 'max:50'],
+            'spesifikasi' => ['nullable', 'string', 'max:10000'],
+            'stok_ready' => ['sometimes', 'integer', 'min:0', 'max:'.self::MAX_STOCK],
+            'min_stok' => ['sometimes', 'integer', 'min:0', 'max:'.self::MAX_STOCK],
             'lokasi_rak' => ['nullable', 'string', 'max:100'],
             'aktif' => ['sometimes', 'boolean'],
         ]);
@@ -156,16 +159,18 @@ class InventoryController extends Controller
     {
         $id = $this->user($request);
         $data = $request->validate([
-            'kode_barang' => ['sometimes', 'required', 'string', 'max:255', Rule::unique('master_barangs', 'kode_barang')->ignore($barang->id)],
+            'kode_barang' => ['sometimes', 'required', 'string', 'max:100', Rule::unique('master_barangs', 'kode_barang')->ignore($barang->id)],
             'nama_barang' => ['sometimes', 'required', 'string', 'max:255'],
             'part_number' => ['nullable', 'string', 'max:100'],
-            'kategori' => ['nullable', 'string', 'max:255'],
-            'satuan' => ['sometimes', 'required', 'string', 'max:255'],
-            'spesifikasi' => ['nullable', 'string'],
-            'stok_ready' => ['sometimes', 'integer', 'min:0'],
-            'min_stok' => ['sometimes', 'integer', 'min:0'],
+            'kategori' => ['nullable', 'string', 'max:100'],
+            'satuan' => ['sometimes', 'required', 'string', 'max:50'],
+            'spesifikasi' => ['nullable', 'string', 'max:10000'],
+            'stok_ready' => ['prohibited'],
+            'min_stok' => ['sometimes', 'integer', 'min:0', 'max:'.self::MAX_STOCK],
             'lokasi_rak' => ['nullable', 'string', 'max:100'],
             'aktif' => ['sometimes', 'boolean'],
+        ], [
+            'stok_ready.prohibited' => 'Stok tidak dapat diubah dari form ini. Gunakan menu Penyesuaian Stok agar perubahannya tercatat.',
         ]);
         DB::transaction(function () use ($barang, $data, $id) {
             $barang->update($data);
@@ -198,10 +203,10 @@ class InventoryController extends Controller
     {
         $id = $this->user($request);
         $data = $request->validate([
-            'nama' => ['required', 'string', 'max:255'],
-            'nomor_identitas' => ['nullable', 'string', 'max:255', 'unique:pic_lapangans,nomor_identitas'],
-            'departemen' => ['nullable', 'string', 'max:255'],
-            'lokasi' => ['nullable', 'string', 'max:255'],
+            'nama' => ['required', 'string', 'max:150'],
+            'nomor_identitas' => ['nullable', 'string', 'max:100', 'unique:pic_lapangans,nomor_identitas'],
+            'departemen' => ['nullable', 'string', 'max:100'],
+            'lokasi' => ['nullable', 'string', 'max:100'],
             'aktif' => ['sometimes', 'boolean'],
         ]);
         $pic = DB::transaction(function () use ($data, $id) {
@@ -218,10 +223,10 @@ class InventoryController extends Controller
     {
         $id = $this->user($request);
         $data = $request->validate([
-            'nama' => ['sometimes', 'required', 'string', 'max:255'],
-            'nomor_identitas' => ['nullable', 'string', 'max:255', Rule::unique('pic_lapangans', 'nomor_identitas')->ignore($pic->id)],
-            'departemen' => ['nullable', 'string', 'max:255'],
-            'lokasi' => ['nullable', 'string', 'max:255'],
+            'nama' => ['sometimes', 'required', 'string', 'max:150'],
+            'nomor_identitas' => ['nullable', 'string', 'max:100', Rule::unique('pic_lapangans', 'nomor_identitas')->ignore($pic->id)],
+            'departemen' => ['nullable', 'string', 'max:100'],
+            'lokasi' => ['nullable', 'string', 'max:100'],
             'aktif' => ['sometimes', 'boolean'],
         ]);
         DB::transaction(function () use ($pic, $data, $id) {
@@ -254,9 +259,9 @@ class InventoryController extends Controller
     {
         $id = $this->user($request);
         $data = $request->validate([
-            'nama' => ['required', 'string', 'max:255'],
-            'keahlian' => ['nullable', 'string', 'max:255'],
-            'kontak' => ['nullable', 'string', 'max:255'],
+            'nama' => ['required', 'string', 'max:150'],
+            'keahlian' => ['nullable', 'string', 'max:150'],
+            'kontak' => ['nullable', 'string', 'max:100'],
             'aktif' => ['sometimes', 'boolean'],
         ]);
         $tech = DB::transaction(function () use ($data, $id) {
@@ -273,9 +278,9 @@ class InventoryController extends Controller
     {
         $id = $this->user($request);
         $data = $request->validate([
-            'nama' => ['sometimes', 'required', 'string', 'max:255'],
-            'keahlian' => ['nullable', 'string', 'max:255'],
-            'kontak' => ['nullable', 'string', 'max:255'],
+            'nama' => ['sometimes', 'required', 'string', 'max:150'],
+            'keahlian' => ['nullable', 'string', 'max:150'],
+            'kontak' => ['nullable', 'string', 'max:100'],
             'aktif' => ['sometimes', 'boolean'],
         ]);
         DB::transaction(function () use ($teknisi, $data, $id) {
@@ -312,9 +317,9 @@ class InventoryController extends Controller
             'replacement_barang_id' => ['required', 'integer', 'exists:master_barangs,id'],
             'pic_lapangan_id' => ['required', 'integer', 'exists:pic_lapangans,id'],
             'teknisi_id' => ['required_if:status_awal,repair', 'nullable', 'integer', 'exists:teknisis,id'],
-            'jumlah' => ['required', 'integer', 'min:1'],
+            'jumlah' => ['required', 'integer', 'min:1', 'max:'.self::MAX_STOCK],
             'status_awal' => ['required', Rule::in(['repair', 'scrap'])],
-            'uraian_kerusakan' => ['nullable', 'string'],
+            'uraian_kerusakan' => ['nullable', 'string', 'max:10000'],
             'foto_before' => ['nullable', 'image', 'max:5120'],
         ]);
         $pic = PicLapangan::findOrFail($data['pic_lapangan_id']);
@@ -360,7 +365,7 @@ class InventoryController extends Controller
     public function indexWorkOrder(Request $request): JsonResponse
     {
         $this->user($request);
-        $data = $request->validate(['status' => ['nullable', Rule::in(['open', 'in_progress', 'completed', 'failed'])], 'search' => ['nullable', 'string', 'max:255']]);
+        $data = $request->validate(['status' => ['nullable', Rule::in(['open', 'in_progress', 'completed', 'failed', 'cancelled'])], 'search' => ['nullable', 'string', 'max:255']]);
         $query = WorkOrder::with(['masterBarang', 'teknisi', 'transaksiPenukaran'])->latest();
         if (isset($data['status'])) {
             $query->where('status', $data['status']);
@@ -383,6 +388,7 @@ class InventoryController extends Controller
             'foto_after' => ['nullable', 'image', 'max:5120'],
         ]);
 
+        $previousPath = $workOrder->foto_after;
         $path = null;
         if ($request->hasFile('foto_after')) {
             $path = $this->compressAndStore($request, 'foto_after', 'inventory/after');
@@ -396,6 +402,10 @@ class InventoryController extends Controller
                 Storage::disk('local')->delete($path);
             }
             throw $exception;
+        }
+
+        if ($path && $previousPath) {
+            Storage::disk('local')->delete($previousPath);
         }
 
         if ($this->wantsInertia($request)) {
@@ -414,6 +424,12 @@ class InventoryController extends Controller
         $request->validate([
             'foto_after' => ['required', 'image', 'max:5120'],
         ]);
+
+        if ($workOrder->status === 'cancelled') {
+            throw ValidationException::withMessages([
+                'foto_after' => 'Work Order ini telah dibatalkan sehingga foto hasil perbaikan tidak dapat ditambahkan.',
+            ]);
+        }
 
         $oldPath = $workOrder->foto_after;
         $path = $this->compressAndStore($request, 'foto_after', 'inventory/after');
@@ -716,7 +732,8 @@ class InventoryController extends Controller
         $userId = $this->user($request);
         $data = $request->validate([
             'master_barang_id' => ['required', 'exists:master_barangs,id'],
-            'stok_sesudah' => ['required', 'integer', 'min:0'],
+            'stok_sebelum' => ['nullable', 'integer', 'min:0'],
+            'stok_sesudah' => ['required', 'integer', 'min:0', 'max:'.self::MAX_STOCK],
             'jenis_penyesuaian' => ['required', 'string', 'max:50'],
             'alasan' => ['required', 'string', 'max:500'],
         ]);

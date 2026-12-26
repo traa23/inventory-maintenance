@@ -1,4 +1,4 @@
-import React, { useEffect, useRef, useState } from "react";
+import React, { useState } from "react";
 import { Link, useForm } from "@inertiajs/react";
 import { ArrowLeft, Camera, CheckCircle2, CircleAlert, Info, QrCode, Scan, X } from "lucide-react";
 import {
@@ -20,6 +20,7 @@ import {
     SearchableSelect,
     Textarea,
 } from "@/components/ui";
+import { QrCamera } from "@/components/QrCamera";
 import { rows, urls, Workspace } from "@/components/Workspace";
 
 export default function PenukaranCreate({
@@ -83,8 +84,6 @@ export default function PenukaranCreate({
     const [scannedCode, setScannedCode] = useState("");
     const [scanError, setScanError] = useState("");
     const [cameraActive, setCameraActive] = useState(false);
-    const videoRef = useRef(null);
-    const mediaStreamRef = useRef(null);
 
     const handleOpenScanner = (target) => {
         setScannerTarget(target);
@@ -116,31 +115,7 @@ export default function PenukaranCreate({
         }
     };
 
-    const startCamera = async () => {
-        setScanError("");
-        setCameraActive(true);
-        try {
-            const stream = await navigator.mediaDevices.getUserMedia({
-                video: { facingMode: "environment" },
-            });
-            mediaStreamRef.current = stream;
-            if (videoRef.current) {
-                videoRef.current.srcObject = stream;
-                videoRef.current.play();
-            }
-        } catch {
-            setScanError("Kamera tidak dapat diakses atau izin ditolak. Silakan gunakan scanner fisik / input barcode manual di bawah.");
-            setCameraActive(false);
-        }
-    };
-
-    const stopCamera = () => {
-        if (mediaStreamRef.current) {
-            mediaStreamRef.current.getTracks().forEach((track) => track.stop());
-            mediaStreamRef.current = null;
-        }
-        setCameraActive(false);
-    };
+    const stopCamera = () => setCameraActive(false);
 
     const submit = (e) => {
         e.preventDefault();
@@ -556,36 +531,24 @@ export default function PenukaranCreate({
                     <DialogHeader>
                         <DialogTitle className="flex items-center gap-2">
                             <Scan className="size-5 text-primary" />
-                            Scan Barcode / QR Barang {scannerTarget === "broken" ? "Rusak" : "Pengganti"}
+                            Scan QR Barang {scannerTarget === "broken" ? "Rusak" : "Pengganti"}
                         </DialogTitle>
                         <DialogDescription>
-                            Arahkan alat barcode scanner fisik (USB/Bluetooth) atau gunakan kamera untuk memilih barang secara otomatis.
+                            Gunakan scanner QR fisik (USB/Bluetooth) atau kamera untuk memilih barang secara otomatis.
                         </DialogDescription>
                     </DialogHeader>
 
                     <div className="space-y-4 py-2">
                         {/* Live Camera View */}
                         {cameraActive ? (
-                            <div className="relative rounded-lg overflow-hidden bg-black aspect-video flex items-center justify-center">
-                                <video
-                                    ref={videoRef}
-                                    className="w-full h-full object-cover"
-                                    playsInline
-                                    muted
-                                />
-                                <div className="absolute inset-0 border-2 border-emerald-500/50 pointer-events-none flex items-center justify-center">
-                                    <div className="w-48 h-32 border-2 border-dashed border-emerald-400 rounded-lg animate-pulse" />
-                                </div>
-                                <Button
-                                    type="button"
-                                    size="xs"
-                                    variant="secondary"
-                                    onClick={stopCamera}
-                                    className="absolute bottom-2 right-2 text-xs"
-                                >
-                                    Matikan Kamera
-                                </Button>
-                            </div>
+                            <QrCamera
+                                onDetect={handleApplyBarcode}
+                                onError={(message) => {
+                                    setScanError(message);
+                                    stopCamera();
+                                }}
+                                onStop={stopCamera}
+                            />
                         ) : (
                             <div className="rounded-lg border border-dashed border-border bg-muted/20 p-4 text-center space-y-2">
                                 <QrCode className="size-8 mx-auto text-muted-foreground" />
@@ -596,7 +559,10 @@ export default function PenukaranCreate({
                                     type="button"
                                     variant="outline"
                                     size="sm"
-                                    onClick={startCamera}
+                                    onClick={() => {
+                                        setScanError("");
+                                        setCameraActive(true);
+                                    }}
                                     className="gap-1.5"
                                 >
                                     <Camera className="size-4" />
@@ -608,13 +574,13 @@ export default function PenukaranCreate({
                         {/* Barcode Gun / Manual Input */}
                         <div className="space-y-2">
                             <label className="text-xs font-semibold text-foreground flex items-center justify-between">
-                                <span>Input Cepat / Barcode Scanner Fisik:</span>
+                                <span>Input Cepat / Scanner Fisik:</span>
                                 <span className="text-[10px] text-muted-foreground">Tekan Enter setelah scan</span>
                             </label>
                             <div className="flex gap-2">
                                 <Input
                                     autoFocus
-                                    placeholder="Scan barcode di sini atau ketik kode..."
+                                    placeholder="Scan QR di sini atau ketik kode..."
                                     value={scannedCode}
                                     onChange={(e) => {
                                         setScannedCode(e.target.value);

@@ -40,6 +40,7 @@ export default function StockAdjustmentIndex({
 
     const form = useForm({
         master_barang_id: "",
+        stok_sebelum: "",
         stok_sesudah: "",
         jenis_penyesuaian: "opname",
         alasan: "",
@@ -66,6 +67,7 @@ export default function StockAdjustmentIndex({
             form.setData((prev) => ({
                 ...prev,
                 master_barang_id: barangId,
+                stok_sebelum: b.stok_ready,
                 stok_sesudah: b.stok_ready,
             }));
         }
@@ -94,12 +96,14 @@ export default function StockAdjustmentIndex({
             breadcrumbs={[{ label: "Operasional" }, { label: "Penyesuaian Stok" }]}
             actions={
                 <div className="flex items-center gap-2">
-                    <Button asChild variant="outline" size="sm">
-                        <a href="/admin/penyesuaian-stok/export" download>
-                            <FileSpreadsheet className="size-3.5 mr-1.5" />
-                            Ekspor Excel
-                        </a>
-                    </Button>
+                    {canManage && (
+                        <Button asChild variant="outline" size="sm">
+                            <a href="/admin/penyesuaian-stok/export" download>
+                                <FileSpreadsheet className="size-3.5 mr-1.5" />
+                                Ekspor Excel
+                            </a>
+                        </Button>
+                    )}
                     {canManage && (
                         <Button onClick={() => setCreateOpen(true)} size="sm" className="gap-1.5 font-medium">
                             <Plus className="size-4" />
@@ -197,7 +201,7 @@ export default function StockAdjustmentIndex({
                     </div>
 
                     <div className="p-4 border-t border-border">
-                        <Pagination meta={adjustments} />
+                        <Pagination data={adjustments} />
                     </div>
                 </CardContent>
             </Card>
@@ -251,6 +255,7 @@ export default function StockAdjustmentIndex({
                                 <Input
                                     type="number"
                                     min="0"
+                                    max="1000000"
                                     placeholder="Contoh: 10"
                                     value={form.data.stok_sesudah}
                                     onChange={(e) => form.setData("stok_sesudah", e.target.value)}

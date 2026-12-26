@@ -25,7 +25,7 @@ import {
     Field,
     Textarea,
 } from "@/components/ui";
-import { fmtDate, Status, urls, Workspace } from "@/components/Workspace";
+import { fmtDate, Status, urls, useCanManageInventory, Workspace } from "@/components/Workspace";
 
 const Line = ({ label, value }) => (
     <div className="flex justify-between gap-4 border-b border-border py-2.5 text-sm">
@@ -36,7 +36,8 @@ const Line = ({ label, value }) => (
     </div>
 );
 
-export default function PenukaranShow({ penukaran, canManage = true }) {
+export default function PenukaranShow({ penukaran }) {
+    const canManage = useCanManageInventory();
     const item = penukaran || {};
     const [reverseOpen, setReverseOpen] = useState(false);
 
@@ -81,7 +82,7 @@ export default function PenukaranShow({ penukaran, canManage = true }) {
                             Cetak BAST (PDF)
                         </a>
                     </Button>
-                    {!item.is_reversed && canManage && (
+                    {!item.is_reversed && canManage && item.barang_pengganti && (
                         <Button
                             variant="destructive"
                             size="sm"
@@ -117,6 +118,19 @@ export default function PenukaranShow({ penukaran, canManage = true }) {
                             Dibatalkan pada {fmtDate(item.reversed_at)} {item.reversed_by?.name ? `oleh ${item.reversed_by.name}` : ""}.
                             <br />
                             <strong>Alasan Pembatalan:</strong> {item.alasan_reversal || "—"}
+                        </p>
+                    </div>
+                )}
+
+                {!item.is_reversed && canManage && !item.barang_pengganti && (
+                    <div className="flex items-start gap-2 rounded-xl border border-amber-500/20 bg-amber-500/10 p-4 text-xs text-amber-800 dark:text-amber-300">
+                        <AlertTriangle className="size-4 shrink-0" />
+                        <p>
+                            Transaksi ini tidak memiliki data barang pengganti, sehingga tidak dapat dibatalkan otomatis. Koreksi stoknya melalui menu{" "}
+                            <Link href={urls.opname} className="font-semibold underline">
+                                Penyesuaian Stok
+                            </Link>
+                            .
                         </p>
                     </div>
                 )}

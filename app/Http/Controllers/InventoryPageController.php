@@ -23,6 +23,11 @@ class InventoryPageController extends Controller
         return (bool) $request->user()?->aktif;
     }
 
+    private function canManageInventory(Request $request): bool
+    {
+        return (bool) $request->user()?->canManageInventory();
+    }
+
     private function beforeUrl(TransaksiPenukaran $trx): ?string
     {
         if (! $trx->foto_before) {
@@ -129,6 +134,7 @@ class InventoryPageController extends Controller
                 'wo_in_progress' => (int) ($woCounts['in_progress'] ?? 0),
                 'wo_completed' => (int) ($woCounts['completed'] ?? 0),
                 'wo_failed' => (int) ($woCounts['failed'] ?? 0),
+                'wo_cancelled' => (int) ($woCounts['cancelled'] ?? 0),
             ],
             'recentTransactions' => TransaksiPenukaran::latest()->limit(5)->get()->map(fn ($trx) => $this->penukaran($trx)),
             'recentWorkOrders' => WorkOrder::latest()->limit(5)->get()->map(fn ($wo) => $this->wo($wo)),
@@ -150,7 +156,7 @@ class InventoryPageController extends Controller
 
         return Inertia::render('Barang/Index', [
             'barang' => $query->orderBy('kode_barang', 'asc')->paginate(15)->withQueryString()->through(fn ($item) => $this->barang($item)),
-            'filters' => ['search' => $search ?? ''], 'canManage' => $this->canManage($request),
+            'filters' => ['search' => $search ?? ''], 'canManage' => $this->canManageInventory($request),
         ]);
     }
 
@@ -164,7 +170,7 @@ class InventoryPageController extends Controller
                 ->orWhere('lokasi', 'like', "%$search%"));
         }
 
-        return Inertia::render('Pic/Index', ['pic' => $query->orderBy('nama')->paginate(15)->withQueryString(), 'filters' => ['search' => $search ?? ''], 'canManage' => $this->canManage($request)]);
+        return Inertia::render('Pic/Index', ['pic' => $query->orderBy('nama')->paginate(15)->withQueryString(), 'filters' => ['search' => $search ?? ''], 'canManage' => $this->canManageInventory($request)]);
     }
 
     public function teknisiIndex(Request $request): Response
@@ -176,7 +182,7 @@ class InventoryPageController extends Controller
                 ->orWhere('kontak', 'like', "%$search%"));
         }
 
-        return Inertia::render('Teknisi/Index', ['teknisi' => $query->orderBy('nama')->paginate(15)->withQueryString(), 'filters' => ['search' => $search ?? ''], 'canManage' => $this->canManage($request)]);
+        return Inertia::render('Teknisi/Index', ['teknisi' => $query->orderBy('nama')->paginate(15)->withQueryString(), 'filters' => ['search' => $search ?? ''], 'canManage' => $this->canManageInventory($request)]);
     }
 
     public function penukaranIndex(Request $request): Response
@@ -222,7 +228,7 @@ class InventoryPageController extends Controller
     public function woIndex(Request $request): Response
     {
         $data = $request->validate([
-            'status' => ['nullable', 'in:all,open,in_progress,completed,failed'],
+            'status' => ['nullable', 'in:all,open,in_progress,completed,failed,cancelled'],
             'search' => ['nullable', 'string', 'max:255'],
         ]);
         $query = WorkOrder::query();
@@ -486,7 +492,6 @@ class InventoryPageController extends Controller
             'users' => $query->paginate(15)->withQueryString(),
             'filters' => ['search' => $request->query('search', '')],
             'canManage' => true,
-            'auth' => ['user' => $request->user()],
         ]);
     }
 
@@ -508,7 +513,7 @@ class InventoryPageController extends Controller
             'adjustments' => $query->paginate(15)->withQueryString(),
             'barangs' => $barangs,
             'filters' => ['search' => $request->query('search', '')],
-            'canManage' => $this->canManage($request),
+            'canManage' => $this->canManageInventory($request),
         ]);
     }
 
@@ -528,10 +533,11 @@ class InventoryPageController extends Controller
                 ->whereBetween('diterima_at', [$start, $end]);
 
             $total = (clone $baseQuery)->count();
-            $totalUnit = (clone $baseQuery)->sum('jumlah');
             $reversed = (clone $baseQuery)->where('is_reversed', true)->count();
-            $repair = (clone $baseQuery)->where('status_awal', 'repair')->count();
-            $scrap = (clone $baseQuery)->where('status_awal', 'scrap')->count();
+            $activeQuery = (clone $baseQuery)->where('is_reversed', false);
+            $totalUnit = (int) (clone $activeQuery)->sum('jumlah');
+            $repair = (clone $activeQuery)->where('status_awal', 'repair')->count();
+            $scrap = (clone $activeQuery)->where('status_awal', 'scrap')->count();
 
             $summary = [
                 'total_transaksi' => $total,
@@ -551,6 +557,7 @@ class InventoryPageController extends Controller
             $inProgress = (clone $baseQuery)->where('status', 'in_progress')->count();
             $completed = (clone $baseQuery)->where('status', 'completed')->count();
             $failed = (clone $baseQuery)->where('status', 'failed')->count();
+            $cancelled = (clone $baseQuery)->where('status', 'cancelled')->count();
 
             $summary = [
                 'total_wo' => $total,
@@ -558,6 +565,7 @@ class InventoryPageController extends Controller
                 'in_progress' => $inProgress,
                 'completed' => $completed,
                 'failed' => $failed,
+                'cancelled' => $cancelled,
             ];
 
             $records = (clone $baseQuery)->latest('dibuat_at')->paginate(15)->withQueryString();

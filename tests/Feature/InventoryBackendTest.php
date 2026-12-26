@@ -130,8 +130,9 @@ class InventoryBackendTest extends TestCase
         ])->assertCreated();
         $this->assertSame(1, $f['replacement']->fresh()->stok_ready);
         $f['user']->update(['role' => 'operator']);
-        // Active non-admin users (supervisor, operator, teknisi) can also manage items
-        $this->postJson('/test-inventory/barang', ['kode_barang' => 'OP-ITEM-'.uniqid(), 'nama_barang' => 'Operator Item', 'satuan' => 'unit'])->assertCreated();
+        // Operators can read items, but the real route only lets admins and supervisors change them
+        $this->getJson('/test-inventory/barang')->assertOk();
+        $this->postJson('/admin/barang', ['kode_barang' => 'OP-ITEM-'.uniqid(), 'nama_barang' => 'Operator Item', 'satuan' => 'unit'])->assertForbidden();
         $f['user']->update(['role' => 'admin', 'aktif' => false]);
         $this->getJson('/test-inventory/barang')->assertForbidden();
     }
@@ -207,7 +208,7 @@ class InventoryBackendTest extends TestCase
         $cachedRes->assertStatus(304);
     }
 
-    public function test_update_barang_updates_stok_ready_and_min_stok(): void
+    public function test_update_barang_updates_details_and_min_stok_without_changing_stock(): void
     {
         $f = $this->fixtures();
         $this->actingAs($f['user']);
@@ -216,14 +217,13 @@ class InventoryBackendTest extends TestCase
         $res = $this->putJson("/test-inventory/barang/{$barang->id}", [
             'nama_barang' => 'Drill Pipe Updated',
             'satuan' => 'unit',
-            'stok_ready' => 45,
             'min_stok' => 12,
         ]);
 
         $res->assertOk();
         $fresh = $barang->fresh();
         $this->assertSame('Drill Pipe Updated', $fresh->nama_barang);
-        $this->assertSame(45, $fresh->stok_ready);
+        $this->assertSame(2, $fresh->stok_ready);
         $this->assertSame(12, $fresh->min_stok);
     }
 }

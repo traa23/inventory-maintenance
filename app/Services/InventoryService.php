@@ -106,7 +106,7 @@ class InventoryService
             $wo->update([
                 'status' => $data['hasil'] === 'berhasil' ? 'completed' : 'failed',
                 'rincian_perbaikan' => $data['rincian_perbaikan'],
-                'foto_after' => $data['foto_after'],
+                'foto_after' => $data['foto_after'] ?? $wo->foto_after,
                 'ditutup_oleh' => $userId,
                 'ditutup_at' => now(),
             ]);
@@ -127,6 +127,11 @@ class InventoryService
                 ]);
             }
 
+            if (! $trx->replacement_barang_id) {
+                $message = 'Transaksi ini tidak memiliki data barang pengganti, sehingga stok ready tidak dapat dikembalikan secara otomatis. Koreksi stoknya melalui menu Penyesuaian Stok.';
+                throw ValidationException::withMessages(['alasan' => $message, 'reversal' => $message]);
+            }
+
             $wo = $trx->workOrder()->lockForUpdate()->first();
             if ($wo && in_array($wo->status, ['completed', 'failed'], true)) {
                 throw ValidationException::withMessages([
@@ -136,7 +141,7 @@ class InventoryService
             }
 
             $broken = MasterBarang::query()->whereKey($trx->master_barang_id)->lockForUpdate()->firstOrFail();
-            $replacement = $trx->replacement_barang_id ? MasterBarang::query()->whereKey($trx->replacement_barang_id)->lockForUpdate()->first() : null;
+            $replacement = MasterBarang::query()->whereKey($trx->replacement_barang_id)->lockForUpdate()->firstOrFail();
             $quantity = (int) $trx->jumlah;
 
             // Rollback broken stock (it was incremented to repair or scrap)
@@ -159,14 +164,12 @@ class InventoryService
             }
 
             // Rollback replacement stock (it was decremented from ready)
-            if ($replacement) {
-                $replacement->increment('stok_ready', $quantity);
-            }
+            $replacement->increment('stok_ready', $quantity);
 
             // Cancel WO if exists
             if ($wo) {
                 $wo->update([
-                    'status' => 'failed',
+                    'status' => 'cancelled',
                     'rincian_perbaikan' => 'Dibatalkan oleh sistem (Reversal penukaran): '.$alasan,
                     'ditutup_oleh' => $userId,
                     'ditutup_at' => now(),
@@ -184,7 +187,7 @@ class InventoryService
                 'alasan' => $alasan,
                 'jumlah' => $quantity,
                 'barang_rusak_id' => $broken->id,
-                'barang_pengganti_id' => $replacement?->id,
+                'barang_pengganti_id' => $replacement->id,
             ]);
 
             return $trx->refresh();
@@ -201,6 +204,12 @@ class InventoryService
             if ($stokSesudah < 0) {
                 throw ValidationException::withMessages([
                     'stok_sesudah' => 'Nilai kuantitas fisik hasil penyesuaian stok opname tidak boleh bernilai negatif.',
+                ]);
+            }
+
+            if (isset($data['stok_sebelum']) && (int) $data['stok_sebelum'] !== $stokSebelum) {
+                throw ValidationException::withMessages([
+                    'stok_sesudah' => "Stok sistem berubah dari {$data['stok_sebelum']} menjadi {$stokSebelum} sejak barang ini dipilih. Pilih ulang barangnya dan periksa kembali hasil hitung fisik.",
                 ]);
             }
 

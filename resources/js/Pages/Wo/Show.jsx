@@ -27,7 +27,8 @@ export default function WoShow({ workOrder, teknisi = [], canManage = true }) {
     const wo = workOrder || {},
         trx = wo.transaksi_penukaran || wo.penukaran,
         item = wo.master_barang || wo.barang,
-        closed = ["completed", "failed"].includes(wo.status);
+        cancelled = wo.status === "cancelled",
+        closed = cancelled || ["completed", "failed"].includes(wo.status);
 
     // Form untuk penutupan/penyelesaian Work Order
     const { data, setData, post, processing, errors, progress } = useForm({
@@ -93,7 +94,7 @@ export default function WoShow({ workOrder, teknisi = [], canManage = true }) {
                             Cetak Surat Perintah Kerja (PDF)
                         </a>
                     </Button>
-                    {closed && (
+                    {closed && !cancelled && (
                         <Button asChild variant="outline" size="sm">
                             <a
                                 href={`${urls.wo}/${wo.id}/hasil/print`}
@@ -393,7 +394,7 @@ export default function WoShow({ workOrder, teknisi = [], canManage = true }) {
                             <CardTitle className="text-sm font-semibold">
                                 Foto Hasil Akhir (After)
                             </CardTitle>
-                            {after && canManage && !isReplacingAfter && (
+                            {after && canManage && !cancelled && !isReplacingAfter && (
                                 <Button
                                     type="button"
                                     variant="ghost"
@@ -426,7 +427,7 @@ export default function WoShow({ workOrder, teknisi = [], canManage = true }) {
                                         </span>
                                     </a>
                                 </div>
-                            ) : canManage ? (
+                            ) : canManage && !cancelled ? (
                                 <form onSubmit={submitAfterPhoto} className="space-y-3">
                                     {uploadForm.data.foto_after ? (
                                         <div className="flex items-center justify-between rounded-lg border border-border bg-muted/30 p-3">

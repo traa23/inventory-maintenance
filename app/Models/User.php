@@ -28,6 +28,14 @@ class User extends Authenticatable
     }
 
     /**
+     * Determine whether the user may change master data, correct stock, reverse transactions and export reports.
+     */
+    public function canManageInventory(): bool
+    {
+        return $this->isSuperAdmin() || in_array($this->role, ['admin', 'supervisor'], true);
+    }
+
+    /**
      * Get the attributes that should be cast.
      *
      * @return array<string, string>

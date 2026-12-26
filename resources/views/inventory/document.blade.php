@@ -511,12 +511,12 @@
                 <td class="value">{{ strtoupper($wo->prioritas ?? 'Medium') }}</td>
                 <td class="label">Status Perbaikan WO</td>
                 <td class="value">
-                    <span style="font-weight: 800; color: {{ $wo->status === 'completed' ? '#15803d' : ($wo->status === 'failed' ? '#b91c1c' : '#0369a1') }};">
-                        {{ strtoupper($wo->status) }}
+                    <span style="font-weight: 800; color: {{ match ($wo->status) { 'completed' => '#15803d', 'failed' => '#b91c1c', 'cancelled' => '#475569', default => '#0369a1' } }};">
+                        {{ $wo->status === 'cancelled' ? 'DIBATALKAN' : strtoupper($wo->status) }}
                     </span>
                 </td>
             </tr>
-            @if ($kind === 'repair_result' || $wo->status === 'completed' || $wo->status === 'failed')
+            @if ($kind === 'repair_result' || in_array($wo->status, ['completed', 'failed', 'cancelled'], true))
                 <tr>
                     <td class="label">Rincian Hasil Pekerjaan</td>
                     <td class="value" colspan="3">{{ $wo->rincian_perbaikan ?: 'Pekerjaan perbaikan telah selesai dilaksanakan.' }}</td>

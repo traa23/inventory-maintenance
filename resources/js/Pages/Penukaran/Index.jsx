@@ -21,6 +21,7 @@ import {
     SearchBox,
     Status,
     urls,
+    useCanManageInventory,
     Workspace,
 } from "@/components/Workspace";
 
@@ -45,6 +46,7 @@ export default function PenukaranIndex({
     }, [search, filters.search]);
 
     const records = rows(penukaran);
+    const canExport = useCanManageInventory();
 
     return (
         <Workspace
@@ -56,12 +58,14 @@ export default function PenukaranIndex({
             ]}
             actions={
                 <div className="flex items-center gap-2">
-                    <Button asChild variant="outline" size="sm">
-                        <a href="/admin/penukaran/export" download>
-                            <FileSpreadsheet className="size-4 mr-1.5" />
-                            Ekspor Excel
-                        </a>
-                    </Button>
+                    {canExport && (
+                        <Button asChild variant="outline" size="sm">
+                            <a href="/admin/penukaran/export" download>
+                                <FileSpreadsheet className="size-4 mr-1.5" />
+                                Ekspor Excel
+                            </a>
+                        </Button>
+                    )}
                     {canManage && (
                         <Button asChild size="sm">
                             <Link href={`${urls.penukaran}/create`}>

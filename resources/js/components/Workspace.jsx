@@ -1,5 +1,5 @@
 import React from "react";
-import { Link, router } from "@inertiajs/react";
+import { Link, router, usePage } from "@inertiajs/react";
 import { ClipboardList, Plus, Search } from "lucide-react";
 import { Badge, Button, Input } from "./ui";
 import { AppLayout } from "./layout/app-layout";
@@ -20,6 +20,10 @@ export const urls = {
 
 export const rows = (value) =>
     Array.isArray(value) ? value : (value?.data ?? []);
+
+/** Admin dan Supervisor: ubah data master, koreksi stok, pembatalan, dan ekspor. */
+export const useCanManageInventory = () =>
+    Boolean(usePage().props.auth?.can_manage_inventory);
 
 export const fmtDate = (value) =>
     value
@@ -45,6 +49,7 @@ export const statusVariant = (value) =>
         scrap: "destructive",
         failed: "destructive",
         gagal: "destructive",
+        cancelled: "outline",
         nonaktif: "outline",
     })[String(value ?? "").toLowerCase()] || "secondary";
 
@@ -53,6 +58,7 @@ export const statusLabel = (value) =>
         in_progress: "Dalam proses",
         completed: "Selesai",
         failed: "Gagal / Scrap",
+        cancelled: "Dibatalkan",
         open: "Terbuka",
         repair: "Perbaikan",
         ready: "Siap pakai",

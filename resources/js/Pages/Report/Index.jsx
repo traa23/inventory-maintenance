@@ -23,7 +23,7 @@ import {
     TableHeader,
     TableRow,
 } from "@/components/ui";
-import { Empty, fmtDate, fmtNumber, Pagination, rows, Workspace } from "@/components/Workspace";
+import { Empty, fmtDate, fmtNumber, Pagination, rows, Status, useCanManageInventory, Workspace } from "@/components/Workspace";
 
 export default function ReportIndex({
     type = "penukaran",
@@ -32,6 +32,7 @@ export default function ReportIndex({
     summary = {},
     records = [],
 }) {
+    const canExport = useCanManageInventory();
     const [selectedType, setSelectedType] = useState(type);
     const [start, setStart] = useState(startDate);
     const [end, setEnd] = useState(endDate);
@@ -58,12 +59,14 @@ export default function ReportIndex({
             description="Ekspor dan analisis data operasional inventaris berdasarkan filter rentang tanggal dan kategori."
             breadcrumbs={[{ label: "Ringkasan" }, { label: "Rekap Laporan" }]}
             actions={
-                <Button asChild variant="outline" size="sm">
-                    <a href={exportUrl} download>
-                        <FileSpreadsheet className="size-3.5 mr-1.5" />
-                        Unduh Rekap Excel (.csv)
-                    </a>
-                </Button>
+                canExport && (
+                    <Button asChild variant="outline" size="sm">
+                        <a href={exportUrl} download>
+                            <FileSpreadsheet className="size-3.5 mr-1.5" />
+                            Unduh Rekap Excel (.csv)
+                        </a>
+                    </Button>
+                )
             }
         >
             {/* FILTER PANEL */}
@@ -173,6 +176,12 @@ export default function ReportIndex({
                             <span className="text-xs text-muted-foreground">Gagal / Scrap</span>
                             <p className="text-2xl font-bold font-mono text-foreground mt-1">
                                 {fmtNumber(summary.failed || 0)}
+                            </p>
+                        </Card>
+                        <Card className="border-border p-4 shadow-xs">
+                            <span className="text-xs text-muted-foreground">Dibatalkan</span>
+                            <p className="text-2xl font-bold font-mono text-foreground mt-1">
+                                {fmtNumber(summary.cancelled || 0)}
                             </p>
                         </Card>
                     </>
@@ -318,8 +327,8 @@ export default function ReportIndex({
                                                 <TableCell className="text-xs">
                                                     {r.nama_teknisi || r.teknisi?.nama || "—"}
                                                 </TableCell>
-                                                <TableCell className="text-center text-xs capitalize font-medium">
-                                                    {r.status}
+                                                <TableCell className="text-center">
+                                                    <Status value={r.status} />
                                                 </TableCell>
                                                 <TableCell className="text-xs text-muted-foreground max-w-xs truncate">
                                                     {r.rincian_perbaikan || r.detail_kerusakan || "—"}
@@ -388,7 +397,7 @@ export default function ReportIndex({
                     </div>
 
                     <div className="p-4 border-t border-border">
-                        <Pagination meta={records} />
+                        <Pagination data={records} />
                     </div>
                 </CardContent>
             </Card>

@@ -1,5 +1,5 @@
 import React from "react";
-import { Head, useForm } from "@inertiajs/react";
+import { Head, useForm, usePage } from "@inertiajs/react";
 import { Activity, Lock, Mail } from "lucide-react";
 import {
     Button,
@@ -19,6 +19,8 @@ export default function Login({ status = "" }) {
         password: "",
         remember: false,
     });
+
+    const { errors: pageErrors = {} } = usePage().props;
 
     const submit = (e) => {
         e.preventDefault();
@@ -88,7 +90,7 @@ export default function Login({ status = "" }) {
 
                             <Field
                                 label="Alamat Email"
-                                error={errors.email}
+                                error={errors.email || pageErrors.email}
                                 required
                             >
                                 <div className="relative">

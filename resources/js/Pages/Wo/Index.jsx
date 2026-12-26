@@ -22,6 +22,7 @@ import {
     SearchBox,
     Status,
     urls,
+    useCanManageInventory,
     Workspace,
 } from "@/components/Workspace";
 
@@ -50,6 +51,7 @@ export default function WoIndex({ workOrders = [], filters = {} }) {
     }, [search, status, filters.search, filters.status]);
 
     const records = rows(workOrders);
+    const canExport = useCanManageInventory();
 
     return (
         <Workspace
@@ -58,12 +60,14 @@ export default function WoIndex({ workOrders = [], filters = {} }) {
             breadcrumbs={[{ label: "Operasional" }, { label: "Work Order" }]}
             actions={
                 <div className="flex items-center gap-2">
-                    <Button asChild variant="outline" size="sm">
-                        <a href={`/admin/wo/export${status !== 'all' ? `?status=${status}` : ''}`} download>
-                            <FileSpreadsheet className="size-4 mr-1.5" />
-                            Ekspor Excel
-                        </a>
-                    </Button>
+                    {canExport && (
+                        <Button asChild variant="outline" size="sm">
+                            <a href={`/admin/wo/export${status !== 'all' ? `?status=${status}` : ''}`} download>
+                                <FileSpreadsheet className="size-4 mr-1.5" />
+                                Ekspor Excel
+                            </a>
+                        </Button>
+                    )}
                     <Button asChild size="sm">
                         <Link href={`${urls.penukaran}/create`}>
                             <Plus className="size-4 mr-1" />
@@ -99,6 +103,7 @@ export default function WoIndex({ workOrders = [], filters = {} }) {
                                     },
                                     { value: "completed", label: "Selesai" },
                                     { value: "failed", label: "Gagal / Scrap" },
+                                    { value: "cancelled", label: "Dibatalkan" },
                                 ]}
                             />
                         </div>
