@@ -40,9 +40,9 @@ class InventoryDocumentController extends Controller
         return $this->photo($penukaran->foto_before);
     }
 
-    public function after(Request $request, WorkOrder $workOrder): Response
+    public function after(WorkOrder $workOrder, string $photo): Response
     {
-        return $this->photo($workOrder->foto_after);
+        return $this->photo($workOrder->afterPhotoPath($photo));
     }
 
     private function photo(?string $path): Response
@@ -91,7 +91,7 @@ class InventoryDocumentController extends Controller
 
         return Pdf::loadView('inventory.document', [
             'kind' => $kind, 'trx' => $trx, 'wo' => $wo,
-            'before' => $photo($trx?->foto_before), 'after' => $photo($wo?->foto_after),
+            'before' => $photo($trx?->foto_before), 'after' => array_values(array_filter(array_map($photo, $wo?->foto_after ?? []))),
             'logo' => $logo,
         ])->setPaper('a4')->stream(preg_replace('/[^A-Za-z0-9_-]/', '-', $number).'.pdf');
     }

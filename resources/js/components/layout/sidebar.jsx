@@ -109,7 +109,7 @@ export const navGroups = [
 export function AppSidebar(props) {
     const { auth = {} } = usePage().props;
     const user = auth.user || {};
-    const isSuperAdmin = user.email === "admin@besmindo.com";
+    const isSuperAdmin = Boolean(auth.is_super_admin);
     const currentUrl = usePage().url?.split("?")[0] || "";
 
     const visibleGroups = navGroups.filter(

@@ -43,19 +43,17 @@ class InventoryPageController extends Controller
         return null;
     }
 
-    private function afterUrl(WorkOrder $wo): ?string
+    /**
+     * @return list<array{name: string, url: string|null}>
+     */
+    private function afterPhotos(WorkOrder $wo): array
     {
-        if (! $wo->foto_after) {
-            return null;
-        }
-        if (Storage::disk('local')->exists($wo->foto_after)) {
-            return route('wo.after', $wo);
-        }
-        if (Storage::disk('public')->exists($wo->foto_after)) {
-            return Storage::disk('public')->url($wo->foto_after);
-        }
-
-        return null;
+        return array_map(fn (string $path) => [
+            'name' => basename($path),
+            'url' => Storage::disk('local')->exists($path) || Storage::disk('public')->exists($path)
+                ? route('wo.after', [$wo, basename($path)])
+                : null,
+        ], $wo->foto_after ?? []);
     }
 
     private function barang(?MasterBarang $item): ?array
@@ -104,7 +102,7 @@ class InventoryPageController extends Controller
             'created_by' => $workOrder->dibuatOleh?->only('id', 'name'),
             'closed_by' => $workOrder->ditutupOleh?->only('id', 'name'),
             'closed_at' => $workOrder->ditutup_at,
-            'foto_after_url' => $this->afterUrl($workOrder),
+            'foto_after_photos' => $this->afterPhotos($workOrder),
         ];
     }
 
@@ -279,6 +277,7 @@ class InventoryPageController extends Controller
         'penukaran.reversed' => 'Batalkan Penukaran (Reversal)',
         'wo.created' => 'Terbitkan Work Order',
         'wo.completed' => 'Selesaikan Work Order',
+        'wo.updated' => 'Perbarui Work Order',
         'user.created' => 'Tambah Pengguna',
         'user.updated' => 'Perbarui Pengguna',
         'user.activated' => 'Aktifkan Pengguna',
@@ -449,7 +448,7 @@ class InventoryPageController extends Controller
 
     public function audit(Request $request): Response
     {
-        abort_unless($request->user()?->email === User::SUPER_ADMIN_EMAIL, 403, 'Akses ditolak. Fitur Audit Trail hanya untuk Administrator Utama ('.User::SUPER_ADMIN_EMAIL.').');
+        abort_unless($request->user()?->isSuperAdmin(), 403, 'Akses ditolak. Fitur Audit Trail hanya untuk Administrator Utama.');
 
         $search = $request->string('search')->trim()->toString();
         $logs = DB::table('inventory_audit_logs')->leftJoin('users', 'inventory_audit_logs.user_id', '=', 'users.id')
@@ -479,7 +478,7 @@ class InventoryPageController extends Controller
 
     public function userIndex(Request $request): Response
     {
-        abort_unless($request->user()?->email === User::SUPER_ADMIN_EMAIL, 403, 'Akses ditolak. Fitur Kelola Pengguna hanya untuk Administrator Utama ('.User::SUPER_ADMIN_EMAIL.').');
+        abort_unless($request->user()?->isSuperAdmin(), 403, 'Akses ditolak. Fitur Kelola Pengguna hanya untuk Administrator Utama.');
         $query = User::query()->orderBy('name', 'asc');
         if ($search = $request->string('search')->trim()->toString()) {
             $query->where(fn ($q) => $q->where('name', 'like', "%$search%")
@@ -606,7 +605,7 @@ class InventoryPageController extends Controller
 
     public function backupIndex(Request $request): Response
     {
-        abort_unless($request->user()?->email === User::SUPER_ADMIN_EMAIL, 403, 'Akses ditolak. Fitur Cadangan Database hanya untuk Administrator Utama ('.User::SUPER_ADMIN_EMAIL.').');
+        abort_unless($request->user()?->isSuperAdmin(), 403, 'Akses ditolak. Fitur Cadangan Database hanya untuk Administrator Utama.');
         $database = config('database.connections.mysql.database');
 
         $pdo = DB::connection()->getPdo();

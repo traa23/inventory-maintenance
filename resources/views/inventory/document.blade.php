@@ -530,26 +530,24 @@
     @endif
 
     <!-- SECTION 4: DOKUMENTASI FISIK BARANG (FOTO BUKTI) -->
-    @if ($before || $after)
+    @php
+        $photos = array_filter(['Foto Kondisi Diterima (Before)' => $before]);
+        foreach ($after as $index => $image) {
+            $photos['Foto Hasil Perbaikan (After'.(count($after) > 1 ? ' '.($index + 1) : '').')'] = $image;
+        }
+    @endphp
+    @if ($photos)
         <div class="section-header">4. Dokumentasi Fisik Bukti Peralatan</div>
         <table class="photo-table">
             <tr>
-                @if ($before)
-                    <td style="{{ $after ? 'width: 50%;' : 'width: 100%;' }}">
+                @foreach ($photos as $caption => $image)
+                    <td style="width: {{ round(100 / count($photos), 2) }}%;">
                         <div class="photo-card">
-                            <div class="photo-title">Foto Kondisi Diterima (Before)</div>
-                            <img class="photo-img" src="{{ $before }}" alt="Foto Barang Rusak">
+                            <div class="photo-title">{{ $caption }}</div>
+                            <img class="photo-img" src="{{ $image }}" alt="{{ $caption }}">
                         </div>
                     </td>
-                @endif
-                @if ($after)
-                    <td style="{{ $before ? 'width: 50%;' : 'width: 100%;' }}">
-                        <div class="photo-card">
-                            <div class="photo-title">Foto Hasil Perbaikan (After)</div>
-                            <img class="photo-img" src="{{ $after }}" alt="Foto Hasil Perbaikan">
-                        </div>
-                    </td>
-                @endif
+                @endforeach
             </tr>
         </table>
     @endif

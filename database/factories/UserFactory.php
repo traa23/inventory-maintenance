@@ -34,6 +34,18 @@ class UserFactory extends Factory
     }
 
     /**
+     * Indicate that the user is an active super administrator.
+     */
+    public function superAdmin(): static
+    {
+        return $this->state(fn (array $attributes) => [
+            'role' => 'admin',
+            'aktif' => true,
+            'is_super_admin' => true,
+        ]);
+    }
+
+    /**
      * Indicate that the model's email address should be unverified.
      */
     public function unverified(): static

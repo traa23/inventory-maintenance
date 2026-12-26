@@ -37,7 +37,7 @@ Route::middleware(HandleInertiaRequests::class)->group(function (): void {
         Route::get('/admin/wo', [InventoryPageController::class, 'woIndex'])->name('wo.index');
         Route::get('/admin/wo/{workOrder}/print', [InventoryDocumentController::class, 'workOrder'])->name('wo.print');
         Route::get('/admin/wo/{workOrder}/hasil/print', [InventoryDocumentController::class, 'repairResult'])->name('wo.result.print');
-        Route::get('/admin/wo/{workOrder}/foto-after', [InventoryDocumentController::class, 'after'])->name('wo.after');
+        Route::get('/admin/wo/{workOrder}/foto-after/{photo}', [InventoryDocumentController::class, 'after'])->name('wo.after');
         Route::get('/admin/wo/{workOrder}', [InventoryPageController::class, 'woShow'])->name('wo.show');
 
         // Super Admin Only: Audit Trail, User Management, Database Backup
@@ -76,5 +76,6 @@ Route::middleware(HandleInertiaRequests::class)->group(function (): void {
         Route::post('/admin/penukaran', [InventoryController::class, 'storePenukaran'])->name('penukaran.store');
         Route::post('/admin/wo/{workOrder}/handover', [InventoryController::class, 'completeWorkOrder'])->name('wo.handover');
         Route::post('/admin/wo/{workOrder}/foto-after', [InventoryController::class, 'updateFotoAfter'])->name('wo.foto_after.update');
+        Route::delete('/admin/wo/{workOrder}/foto-after/{photo}', [InventoryController::class, 'deleteFotoAfter'])->name('wo.foto_after.delete');
     });
 });

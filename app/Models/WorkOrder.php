@@ -10,6 +10,8 @@ class WorkOrder extends Model
 {
     use HasFactory;
 
+    public const int MAX_AFTER_PHOTOS = 3;
+
     protected $fillable = [
         'nomor_wo', 'transaksi_penukaran_id', 'master_barang_id',
         'nama_teknisi', 'status', 'detail_kerusakan', 'rincian_perbaikan',
@@ -18,7 +20,15 @@ class WorkOrder extends Model
 
     protected function casts(): array
     {
-        return ['dibuat_at' => 'datetime', 'ditutup_at' => 'datetime'];
+        return ['foto_after' => 'array', 'dibuat_at' => 'datetime', 'ditutup_at' => 'datetime'];
+    }
+
+    /**
+     * Find the storage path of an after photo by its file name.
+     */
+    public function afterPhotoPath(string $photo): ?string
+    {
+        return collect($this->foto_after)->first(fn (string $path) => basename($path) === $photo);
     }
 
     public function transaksiPenukaran(): BelongsTo

@@ -19,8 +19,8 @@ class ReactInventoryPagesTest extends TestCase
 
     private function admin(): User
     {
-        return User::where('email', User::SUPER_ADMIN_EMAIL)->first()
-            ?? User::factory()->create(['email' => User::SUPER_ADMIN_EMAIL, 'role' => 'admin', 'aktif' => true]);
+        return User::where('is_super_admin', true)->first()
+            ?? User::factory()->superAdmin()->create();
     }
 
     public function test_dashboard_and_all_inventory_pages_render(): void

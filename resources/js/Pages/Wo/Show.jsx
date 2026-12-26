@@ -1,6 +1,6 @@
 import React from "react";
-import { Link, useForm } from "@inertiajs/react";
-import { ArrowLeft, Camera, ExternalLink, Printer, Upload, X } from "lucide-react";
+import { Link, router, useForm } from "@inertiajs/react";
+import { ArrowLeft, ExternalLink, Printer, Trash2, Upload } from "lucide-react";
 import {
     AppSelect,
     Button,
@@ -12,7 +12,10 @@ import {
     Field,
     Textarea,
 } from "@/components/ui";
+import { photoError, PhotoPicker } from "@/components/PhotoPicker";
 import { fmtDate, Status, urls, Workspace } from "@/components/Workspace";
+
+const MAX_AFTER_PHOTOS = 3;
 
 const Info = ({ label, value }) => (
     <div className="flex justify-between gap-4 border-b border-border py-2.5 text-sm">
@@ -33,15 +36,14 @@ export default function WoShow({ workOrder, teknisi = [], canManage = true }) {
     // Form untuk penutupan/penyelesaian Work Order
     const { data, setData, post, processing, errors, progress } = useForm({
         rincian_perbaikan: "",
-        foto_after: null,
+        foto_after: [],
         hasil: "berhasil",
     });
 
-    // Form khusus untuk mengunggah / memperbarui Foto After kapan saja
+    // Form khusus untuk menambahkan Foto After kapan saja
     const uploadForm = useForm({
-        foto_after: null,
+        foto_after: [],
     });
-    const [isReplacingAfter, setIsReplacingAfter] = React.useState(false);
 
     const submit = (e) => {
         e.preventDefault();
@@ -53,18 +55,26 @@ export default function WoShow({ workOrder, teknisi = [], canManage = true }) {
         uploadForm.post(`${urls.wo}/${wo.id}/foto-after`, {
             forceFormData: true,
             preserveScroll: true,
-            onSuccess: () => {
-                uploadForm.reset();
-                setIsReplacingAfter(false);
-            },
+            onSuccess: () => uploadForm.reset(),
         });
     };
 
-    const before = wo.foto_before_url || trx?.foto_before_url;
-    const after = wo.foto_after_url;
+    const deletePhoto = (photo, index) => {
+        if (confirm(`Hapus foto hasil akhir ${index + 1}? Foto yang dihapus tidak dapat dikembalikan.`)) {
+            router.delete(`${urls.wo}/${wo.id}/foto-after/${photo.name}`, {
+                preserveScroll: true,
+                preserveState: true,
+            });
+        }
+    };
 
-    const isFormActive = !closed && canManage && Boolean(data.rincian_perbaikan || data.foto_after);
-    const isUploadingPhoto = Boolean(uploadForm.data.foto_after);
+    const before = wo.foto_before_url || trx?.foto_before_url;
+    const photos = wo.foto_after_photos || [];
+    const remainingPhotos = MAX_AFTER_PHOTOS - photos.length;
+    const canEditPhotos = canManage && !cancelled;
+
+    const isFormActive = !closed && canManage && Boolean(data.rincian_perbaikan || data.foto_after.length);
+    const isUploadingPhoto = uploadForm.data.foto_after.length > 0;
 
     return (
         <Workspace
@@ -76,22 +86,23 @@ export default function WoShow({ workOrder, teknisi = [], canManage = true }) {
                 { label: wo.nomor_wo || "Detail" },
             ]}
             autoReload={!isFormActive && !isUploadingPhoto}
-            actions={
-                <div className="flex flex-wrap items-center gap-2">
-                    <Button asChild variant="outline" size="sm">
-                        <Link href={urls.wo}>
-                            <ArrowLeft className="size-4" />
-                            Kembali
-                        </Link>
-                    </Button>
+        >
+            <div className="no-print flex flex-col gap-2 rounded-xl border border-border bg-card p-2 shadow-xs lg:flex-row lg:items-center lg:justify-between">
+                <Button asChild variant="ghost" size="sm" className="justify-start lg:justify-center">
+                    <Link href={urls.wo}>
+                        <ArrowLeft className="size-4" />
+                        Kembali
+                    </Link>
+                </Button>
+                <div className="grid gap-2 sm:grid-flow-col sm:auto-cols-fr lg:auto-cols-auto">
                     <Button asChild variant="outline" size="sm">
                         <a
                             href={`${urls.wo}/${wo.id}/print`}
                             target="_blank"
                             rel="noopener noreferrer"
                         >
-                            <Printer className="size-4 mr-1.5" />
-                            Cetak Surat Perintah Kerja (PDF)
+                            <Printer className="size-4" />
+                            Cetak Surat Perintah Kerja
                         </a>
                     </Button>
                     {closed && !cancelled && (
@@ -101,14 +112,14 @@ export default function WoShow({ workOrder, teknisi = [], canManage = true }) {
                                 target="_blank"
                                 rel="noopener noreferrer"
                             >
-                                <Printer className="size-4 mr-1.5" />
-                                Cetak Laporan Hasil Pekerjaan (PDF)
+                                <Printer className="size-4" />
+                                Cetak Laporan Hasil Pekerjaan
                             </a>
                         </Button>
                     )}
                 </div>
-            }
-        >
+            </div>
+
             <div className="grid gap-6 xl:grid-cols-[1fr_380px]">
                 <div className="space-y-6">
                     <Card className="border-border shadow-xs">
@@ -213,58 +224,21 @@ export default function WoShow({ workOrder, teknisi = [], canManage = true }) {
                                     </Field>
 
                                     <Field
-                                        label="Bukti Fisik Foto After (Opsional)"
-                                        error={errors.foto_after}
-                                        hint="Opsional · Gambar otomatis dikompresi (Maksimal 5MB, JPG/PNG/WEBP)"
+                                        label={`Bukti Fisik Foto After (Opsional, maksimal ${MAX_AFTER_PHOTOS} foto)`}
+                                        error={photoError(errors, "foto_after")}
+                                        hint={
+                                            remainingPhotos > 0
+                                                ? "Foto juga dapat ditambahkan nanti setelah WO ditutup."
+                                                : `Sudah ada ${MAX_AFTER_PHOTOS} foto. Hapus salah satu di kartu Foto Hasil Akhir untuk menggantinya.`
+                                        }
                                     >
-                                        {data.foto_after ? (
-                                            <div className="flex items-center justify-between rounded-lg border border-border bg-muted/30 p-3">
-                                                <div className="flex items-center gap-3 overflow-hidden">
-                                                    <div className="rounded-md bg-primary/10 p-2 text-primary">
-                                                        <Camera className="size-5" />
-                                                    </div>
-                                                    <div className="truncate">
-                                                        <p className="truncate text-sm font-medium text-foreground">
-                                                            {data.foto_after.name}
-                                                        </p>
-                                                        <p className="text-xs text-muted-foreground">
-                                                            {(data.foto_after.size / 1024).toFixed(1)} KB
-                                                        </p>
-                                                    </div>
-                                                </div>
-                                                <Button
-                                                    type="button"
-                                                    variant="ghost"
-                                                    size="sm"
-                                                    onClick={() => setData("foto_after", null)}
-                                                    className="text-destructive hover:bg-destructive/10"
-                                                >
-                                                    <X className="size-4" />
-                                                    Hapus
-                                                </Button>
-                                            </div>
-                                        ) : (
-                                            <label className="flex min-h-24 cursor-pointer flex-col items-center justify-center rounded-lg border-2 border-dashed border-border bg-muted/20 text-center hover:border-primary/50 transition-colors p-4">
-                                                <Camera className="size-5 text-muted-foreground" />
-                                                <span className="mt-2 text-xs font-medium text-foreground">
-                                                    Klik untuk mengunggah foto kondisi akhir (Opsional)
-                                                </span>
-                                                <span className="mt-0.5 text-[11px] text-muted-foreground">
-                                                    Tidak wajib diisi, foto juga dapat ditambahkan nanti setelah penutupan WO
-                                                </span>
-                                                <input
-                                                    type="file"
-                                                    accept="image/*"
-                                                    className="sr-only"
-                                                    onChange={(e) =>
-                                                        setData(
-                                                            "foto_after",
-                                                            e.target.files[0] ||
-                                                                null,
-                                                        )
-                                                    }
-                                                />
-                                            </label>
+                                        {remainingPhotos > 0 && (
+                                            <PhotoPicker
+                                                files={data.foto_after}
+                                                onChange={(files) => setData("foto_after", files)}
+                                                max={remainingPhotos}
+                                                title="Klik untuk memilih foto kondisi akhir"
+                                            />
                                         )}
                                     </Field>
 
@@ -394,123 +368,96 @@ export default function WoShow({ workOrder, teknisi = [], canManage = true }) {
                             <CardTitle className="text-sm font-semibold">
                                 Foto Hasil Akhir (After)
                             </CardTitle>
-                            {after && canManage && !cancelled && !isReplacingAfter && (
-                                <Button
-                                    type="button"
-                                    variant="ghost"
-                                    size="sm"
-                                    className="h-7 text-xs text-muted-foreground hover:text-foreground"
-                                    onClick={() => setIsReplacingAfter(true)}
-                                >
-                                    <Upload className="size-3 mr-1" />
-                                    Ganti Foto
-                                </Button>
-                            )}
+                            <span className="text-xs text-muted-foreground">
+                                {photos.length}/{MAX_AFTER_PHOTOS} foto
+                            </span>
                         </CardHeader>
                         <CardContent className="space-y-3">
-                            {after && !isReplacingAfter ? (
-                                <div>
-                                    <a
-                                        href={after}
-                                        target="_blank"
-                                        rel="noopener noreferrer"
-                                        className="group block"
-                                    >
-                                        <img
-                                            src={after}
-                                            alt="Foto Hasil Akhir kondisi fisik"
-                                            className="max-h-80 w-full rounded-lg border border-border object-contain bg-muted/20"
-                                        />
-                                        <span className="mt-2 inline-flex items-center gap-1 text-xs font-medium text-foreground hover:underline">
-                                            Buka foto asli{" "}
-                                            <ExternalLink className="size-3.5" />
-                                        </span>
-                                    </a>
-                                </div>
-                            ) : canManage && !cancelled ? (
+                            {photos.length > 0 && (
+                                <ul className={photos.length > 1 ? "grid grid-cols-3 gap-2" : ""}>
+                                    {photos.map((photo, index) => (
+                                        <li
+                                            key={photo.name}
+                                            className="relative overflow-hidden rounded-lg border border-border bg-muted/20"
+                                        >
+                                            {photo.url ? (
+                                                <a
+                                                    href={photo.url}
+                                                    target="_blank"
+                                                    rel="noopener noreferrer"
+                                                    title="Buka foto asli"
+                                                >
+                                                    <img
+                                                        src={photo.url}
+                                                        alt={`Foto hasil akhir ${index + 1}`}
+                                                        className={
+                                                            photos.length > 1
+                                                                ? "aspect-square w-full object-cover"
+                                                                : "max-h-80 w-full object-contain"
+                                                        }
+                                                    />
+                                                </a>
+                                            ) : (
+                                                <div className="flex aspect-square items-center justify-center p-3 text-center text-xs text-muted-foreground">
+                                                    File foto tidak ditemukan
+                                                </div>
+                                            )}
+                                            {canEditPhotos && (
+                                                <button
+                                                    type="button"
+                                                    onClick={() => deletePhoto(photo, index)}
+                                                    aria-label={`Hapus foto hasil akhir ${index + 1}`}
+                                                    title="Hapus foto"
+                                                    className="absolute right-1.5 top-1.5 rounded-full bg-black/60 p-1.5 text-white hover:bg-destructive focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary"
+                                                >
+                                                    <Trash2 className="size-3.5" />
+                                                </button>
+                                            )}
+                                        </li>
+                                    ))}
+                                </ul>
+                            )}
+
+                            {canEditPhotos && remainingPhotos > 0 ? (
                                 <form onSubmit={submitAfterPhoto} className="space-y-3">
-                                    {uploadForm.data.foto_after ? (
-                                        <div className="flex items-center justify-between rounded-lg border border-border bg-muted/30 p-3">
-                                            <div className="flex items-center gap-2 overflow-hidden">
-                                                <Camera className="size-4 text-primary shrink-0" />
-                                                <span className="truncate text-xs font-medium text-foreground">
-                                                    {uploadForm.data.foto_after.name}
-                                                </span>
-                                            </div>
-                                            <Button
-                                                type="button"
-                                                variant="ghost"
-                                                size="sm"
-                                                className="h-6 w-6 p-0 text-destructive"
-                                                onClick={() => uploadForm.setData("foto_after", null)}
-                                            >
-                                                <X className="size-3.5" />
-                                            </Button>
-                                        </div>
-                                    ) : (
-                                        <label className="flex min-h-28 cursor-pointer flex-col items-center justify-center rounded-lg border-2 border-dashed border-border bg-muted/20 text-center hover:border-primary/50 transition-colors p-4">
-                                            <Camera className="size-5 text-muted-foreground" />
-                                            <span className="mt-2 text-xs font-medium text-foreground">
-                                                {after ? "Pilih foto pengganti baru" : "Klik untuk menambahkan Foto After"}
-                                            </span>
-                                            <span className="mt-0.5 text-[11px] text-muted-foreground">
-                                                Otomatis dikompresi (Maksimal 5MB)
-                                            </span>
-                                            <input
-                                                type="file"
-                                                accept="image/*"
-                                                required
-                                                className="sr-only"
-                                                onChange={(e) =>
-                                                    uploadForm.setData(
-                                                        "foto_after",
-                                                        e.target.files[0] || null,
-                                                    )
-                                                }
-                                            />
-                                        </label>
-                                    )}
+                                    <PhotoPicker
+                                        files={uploadForm.data.foto_after}
+                                        onChange={(files) => uploadForm.setData("foto_after", files)}
+                                        max={remainingPhotos}
+                                        title="Klik untuk menambahkan Foto After"
+                                    />
 
                                     {uploadForm.progress && (
                                         <p className="text-xs text-muted-foreground">
                                             Mengunggah: {uploadForm.progress.percentage}%
                                         </p>
                                     )}
-                                    {uploadForm.errors.foto_after && (
-                                        <p className="text-xs text-destructive">
-                                            {uploadForm.errors.foto_after}
+                                    {photoError(uploadForm.errors, "foto_after") && (
+                                        <p role="alert" className="text-xs text-destructive">
+                                            {photoError(uploadForm.errors, "foto_after")}
                                         </p>
                                     )}
 
-                                    <div className="flex gap-2">
+                                    {isUploadingPhoto && (
                                         <Button
                                             type="submit"
                                             size="sm"
-                                            disabled={!uploadForm.data.foto_after || uploadForm.processing}
-                                            className="flex-1"
+                                            disabled={uploadForm.processing}
+                                            className="w-full"
                                         >
-                                            <Upload className="size-3.5 mr-1" />
-                                            {uploadForm.processing ? "Menyimpan..." : "Simpan Foto After"}
+                                            <Upload className="size-3.5" />
+                                            {uploadForm.processing
+                                                ? "Menyimpan..."
+                                                : `Simpan ${uploadForm.data.foto_after.length} Foto After`}
                                         </Button>
-                                        {isReplacingAfter && (
-                                            <Button
-                                                type="button"
-                                                variant="outline"
-                                                size="sm"
-                                                onClick={() => {
-                                                    setIsReplacingAfter(false);
-                                                    uploadForm.reset();
-                                                }}
-                                            >
-                                                Batal
-                                            </Button>
-                                        )}
-                                    </div>
+                                    )}
                                 </form>
                             ) : (
-                                <div className="rounded-lg border border-dashed border-border bg-muted/30 p-6 text-center text-xs text-muted-foreground">
-                                    Foto dokumentasi fisik setelah perbaikan belum tersedia.
-                                </div>
+                                photos.length === 0 && (
+                                    <div className="rounded-lg border border-dashed border-border bg-muted/30 p-6 text-center text-xs text-muted-foreground">
+                                        Foto dokumentasi fisik setelah perbaikan belum tersedia.
+                                    </div>
+                                )
                             )}
                         </CardContent>
                     </Card>

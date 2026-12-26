@@ -138,24 +138,140 @@ class AuditFixesTest extends TestCase
         $this->assertAuthenticatedAs($user);
     }
 
-    public function test_closing_a_work_order_keeps_the_existing_photo_and_replaces_it_only_with_a_new_one(): void
+    public function test_after_photos_added_before_and_during_closing_are_all_kept(): void
     {
         Storage::fake('local');
         $user = $this->user('operator');
+        $wo = $this->exchange($user)->workOrder;
         $this->actingAs($user);
 
-        $kept = $this->exchange($user)->workOrder;
-        $keptPath = $this->postJson("/admin/wo/{$kept->id}/foto-after", ['foto_after' => UploadedFile::fake()->image('a.jpg')])->json('foto_after');
-        $this->postJson("/admin/wo/{$kept->id}/handover", ['hasil' => 'berhasil', 'rincian_perbaikan' => 'Selesai'])
-            ->assertJsonPath('foto_after', $keptPath);
-        Storage::disk('local')->assertExists($keptPath);
+        $first = $this->postJson("/admin/wo/{$wo->id}/foto-after", ['foto_after' => [UploadedFile::fake()->image('a.jpg')]])
+            ->assertOk()->json('foto_after');
+        $photos = $this->postJson("/admin/wo/{$wo->id}/handover", [
+            'hasil' => 'berhasil', 'rincian_perbaikan' => 'Selesai',
+            'foto_after' => [UploadedFile::fake()->image('b.jpg'), UploadedFile::fake()->image('c.jpg')],
+        ])->assertOk()->json('foto_after');
 
-        $replaced = $this->exchange($user)->workOrder;
-        $oldPath = $this->postJson("/admin/wo/{$replaced->id}/foto-after", ['foto_after' => UploadedFile::fake()->image('b.jpg')])->json('foto_after');
-        $newPath = $this->postJson("/admin/wo/{$replaced->id}/handover", [
-            'hasil' => 'berhasil', 'rincian_perbaikan' => 'Selesai', 'foto_after' => UploadedFile::fake()->image('c.jpg'),
+        $this->assertCount(3, $photos);
+        $this->assertSame($first[0], $photos[0]);
+        Storage::disk('local')->assertExists($photos);
+        $this->get("/admin/wo/{$wo->id}/foto-after/".basename($photos[2]))->assertOk();
+    }
+
+    public function test_fourth_after_photo_is_rejected_without_leaving_files_or_closing_the_work_order(): void
+    {
+        Storage::fake('local');
+        $user = $this->user('operator');
+        $wo = $this->exchange($user)->workOrder;
+        $this->actingAs($user);
+        $images = fn (int $count) => array_map(fn (int $i) => UploadedFile::fake()->image("{$i}.jpg"), range(1, $count));
+
+        $this->postJson("/admin/wo/{$wo->id}/foto-after", ['foto_after' => $images(4)])->assertJsonValidationErrors('foto_after');
+        $this->postJson("/admin/wo/{$wo->id}/foto-after", ['foto_after' => $images(2)])->assertOk();
+        $this->postJson("/admin/wo/{$wo->id}/handover", ['hasil' => 'berhasil', 'rincian_perbaikan' => 'Selesai', 'foto_after' => $images(2)])
+            ->assertJsonValidationErrors('foto_after');
+
+        $this->assertSame('open', $wo->fresh()->status);
+        Storage::disk('local')->assertCount('inventory/after', 2);
+    }
+
+    public function test_deleting_an_after_photo_removes_only_that_file(): void
+    {
+        Storage::fake('local');
+        $user = $this->user('operator');
+        $wo = $this->exchange($user)->workOrder;
+        $this->actingAs($user);
+        [$removed, $kept] = $this->postJson("/admin/wo/{$wo->id}/foto-after", [
+            'foto_after' => [UploadedFile::fake()->image('a.jpg'), UploadedFile::fake()->image('b.jpg')],
         ])->json('foto_after');
-        Storage::disk('local')->assertExists($newPath)->assertMissing($oldPath);
+
+        $this->deleteJson("/admin/wo/{$wo->id}/foto-after/".basename($removed))->assertOk()->assertJsonPath('foto_after', [$kept]);
+        $this->deleteJson("/admin/wo/{$wo->id}/foto-after/".basename($removed))->assertNotFound();
+
+        Storage::disk('local')->assertMissing($removed)->assertExists($kept);
+    }
+
+    public function test_uploaded_photo_is_resized_and_turned_upright(): void
+    {
+        Storage::fake('local');
+        $user = $this->user('operator');
+        $wo = $this->exchange($user)->workOrder;
+        $landscape = UploadedFile::fake()->image('hp.jpg', 2000, 1000);
+        $jpeg = file_get_contents($landscape->getPathname());
+        $exifRotatedRight = "\xFF\xE1\x00\x22Exif\x00\x00MM\x00\x2A\x00\x00\x00\x08\x00\x01\x01\x12\x00\x03\x00\x00\x00\x01\x00\x06\x00\x00\x00\x00\x00\x00";
+        $photo = UploadedFile::fake()->createWithContent('hp.jpg', substr($jpeg, 0, 2).$exifRotatedRight.substr($jpeg, 2));
+
+        $path = $this->actingAs($user)->postJson("/admin/wo/{$wo->id}/foto-after", ['foto_after' => [$photo]])->assertOk()->json('foto_after.0');
+
+        $size = getimagesizefromstring(Storage::disk('local')->get($path));
+        $this->assertSame([640, 1280, 'image/webp'], [$size[0], $size[1], $size['mime']]);
+    }
+
+    public function test_palette_png_is_stored_as_a_readable_image(): void
+    {
+        Storage::fake('local');
+        $user = $this->user('operator');
+        $wo = $this->exchange($user)->workOrder;
+        $palette = imagecreate(40, 30);
+        imagecolorallocate($palette, 200, 30, 30);
+        ob_start();
+        imagepng($palette);
+        $photo = UploadedFile::fake()->createWithContent('palet.png', ob_get_clean());
+
+        $path = $this->actingAs($user)->postJson("/admin/wo/{$wo->id}/foto-after", ['foto_after' => [$photo]])->assertOk()->json('foto_after.0');
+
+        $this->assertSame([40, 30], array_slice(getimagesizefromstring(Storage::disk('local')->get($path)), 0, 2));
+    }
+
+    public function test_repair_report_prints_with_three_after_photos(): void
+    {
+        Storage::fake('local');
+        $user = $this->user('operator');
+        $wo = $this->exchange($user)->workOrder;
+        $this->actingAs($user)->postJson("/admin/wo/{$wo->id}/handover", [
+            'hasil' => 'berhasil', 'rincian_perbaikan' => 'Selesai',
+            'foto_after' => array_map(fn (int $i) => UploadedFile::fake()->image("{$i}.jpg"), [1, 2, 3]),
+        ])->assertOk();
+
+        $this->get("/admin/wo/{$wo->id}/hasil/print")->assertOk()->assertHeader('Content-Type', 'application/pdf');
+    }
+
+    public function test_super_admin_access_stays_with_the_account_when_emails_change(): void
+    {
+        $superAdmin = User::factory()->superAdmin()->create(['email' => 'admin@besmindo.com']);
+        $this->actingAs($superAdmin)->putJson('/admin/profile', ['name' => 'Kepala', 'email' => 'kepala@besmindo.com'])->assertOk();
+        $this->get('/admin/users')->assertOk();
+
+        $other = $this->user('admin');
+        $this->actingAs($other)->putJson('/admin/profile', [
+            'name' => 'Lain', 'email' => 'admin@besmindo.com', 'is_super_admin' => true,
+        ])->assertOk();
+
+        $this->get('/admin/users')->assertForbidden();
+        $this->get('/admin/backup/download')->assertForbidden();
+    }
+
+    public function test_user_form_cannot_grant_super_admin_or_deactivate_the_current_account(): void
+    {
+        $superAdmin = User::factory()->superAdmin()->create();
+        $other = $this->user('admin');
+        $this->actingAs($superAdmin);
+
+        $this->putJson("/admin/users/{$other->id}", ['name' => 'Lain', 'is_super_admin' => true])->assertOk();
+        $this->putJson("/admin/users/{$superAdmin->id}", ['aktif' => false])->assertJsonValidationErrors('aktif');
+
+        $this->assertFalse($other->fresh()->isSuperAdmin());
+        $this->assertTrue($superAdmin->fresh()->aktif);
+    }
+
+    public function test_super_admin_command_grants_access_to_an_existing_user_only(): void
+    {
+        $user = $this->user('admin');
+
+        $this->artisan('user:super-admin', ['email' => $user->email])->assertSuccessful();
+        $this->artisan('user:super-admin', ['email' => 'tidakada@example.com'])->assertFailed();
+
+        $this->assertTrue($user->fresh()->isSuperAdmin());
     }
 
     public function test_item_edit_form_cannot_change_stock(): void
@@ -210,7 +326,7 @@ class AuditFixesTest extends TestCase
         $this->assertSame('cancelled', $workOrder->status);
         $this->get('/admin/wo?status=cancelled')->assertOk()->assertSee($workOrder->nomor_wo);
         $this->get("/admin/wo/{$workOrder->id}/print")->assertOk();
-        $this->postJson("/admin/wo/{$workOrder->id}/foto-after", ['foto_after' => UploadedFile::fake()->image('a.jpg')])
+        $this->postJson("/admin/wo/{$workOrder->id}/foto-after", ['foto_after' => [UploadedFile::fake()->image('a.jpg')]])
             ->assertJsonValidationErrors('foto_after');
     }
 

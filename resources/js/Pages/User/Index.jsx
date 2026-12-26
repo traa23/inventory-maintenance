@@ -182,6 +182,7 @@ export default function UserIndex({ users = [], filters = {}, canManage = true, 
                                             <TableCell>
                                                 <div className="flex items-center gap-1.5 font-semibold text-foreground">
                                                     {u.name}
+                                                    {u.is_super_admin && <Badge variant="outline">Super Admin</Badge>}
                                                     {auth?.user?.id === u.id && (
                                                         <span className="text-xs text-muted-foreground font-normal">(Anda)</span>
                                                     )}
@@ -228,7 +229,7 @@ export default function UserIndex({ users = [], filters = {}, canManage = true, 
                     </div>
 
                     <div className="p-4 border-t border-border">
-                        <Pagination meta={users} />
+                        <Pagination data={users} />
                     </div>
                 </CardContent>
             </Card>

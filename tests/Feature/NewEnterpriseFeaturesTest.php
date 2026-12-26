@@ -29,8 +29,8 @@ class NewEnterpriseFeaturesTest extends TestCase
 
     private function fixtures(): array
     {
-        $user = User::where('email', User::SUPER_ADMIN_EMAIL)->first()
-            ?? User::factory()->create(['email' => User::SUPER_ADMIN_EMAIL, 'role' => 'admin', 'aktif' => true]);
+        $user = User::where('is_super_admin', true)->first()
+            ?? User::factory()->superAdmin()->create();
         $pic = PicLapangan::create(['nama' => 'PIC Lapangan Alpha', 'nomor_identitas' => 'NIK-'.uniqid(), 'aktif' => true]);
         $tech = Teknisi::create(['nama' => 'Teknisi Bravo', 'aktif' => true]);
         $broken = MasterBarang::create([
@@ -117,8 +117,8 @@ class NewEnterpriseFeaturesTest extends TestCase
 
     public function test_user_management_crud(): void
     {
-        $admin = User::where('email', User::SUPER_ADMIN_EMAIL)->first()
-            ?? User::factory()->create(['email' => User::SUPER_ADMIN_EMAIL, 'role' => 'admin', 'aktif' => true]);
+        $admin = User::where('is_super_admin', true)->first()
+            ?? User::factory()->superAdmin()->create();
         $this->actingAs($admin);
 
         // List users
@@ -228,12 +228,12 @@ class NewEnterpriseFeaturesTest extends TestCase
 
     public function test_only_super_admin_can_access_audit_users_and_backup(): void
     {
-        $superAdmin = User::where('email', User::SUPER_ADMIN_EMAIL)->first()
-            ?? User::factory()->create(['email' => User::SUPER_ADMIN_EMAIL, 'role' => 'admin', 'aktif' => true]);
+        $superAdmin = User::where('is_super_admin', true)->first()
+            ?? User::factory()->superAdmin()->create();
         $regularAdmin = User::factory()->create(['email' => 'regular_admin_'.uniqid().'@besmindo.com', 'role' => 'admin', 'aktif' => true]);
         $operator = User::factory()->create(['email' => 'operator_'.uniqid().'@besmindo.com', 'role' => 'operator', 'aktif' => true]);
 
-        // Regular admin (email != admin@besmindo.com) is forbidden
+        // Regular admin (is_super_admin = false) is forbidden
         $this->actingAs($regularAdmin);
         $this->get('/admin/audit')->assertForbidden();
         $this->get('/admin/users')->assertForbidden();
@@ -255,7 +255,7 @@ class NewEnterpriseFeaturesTest extends TestCase
         $this->get('/admin/backup')->assertForbidden();
         $this->get('/admin/backup/download')->assertForbidden();
 
-        // Super Admin (admin@besmindo.com) is allowed
+        // Super Admin is allowed
         $this->actingAs($superAdmin);
         $this->get('/admin/audit')->assertOk();
         $this->get('/admin/users')->assertOk();

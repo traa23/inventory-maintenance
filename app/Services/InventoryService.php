@@ -106,7 +106,7 @@ class InventoryService
             $wo->update([
                 'status' => $data['hasil'] === 'berhasil' ? 'completed' : 'failed',
                 'rincian_perbaikan' => $data['rincian_perbaikan'],
-                'foto_after' => $data['foto_after'] ?? $wo->foto_after,
+                'foto_after' => $this->mergeAfterPhotos($wo, $data['foto_after'] ?? []),
                 'ditutup_oleh' => $userId,
                 'ditutup_at' => now(),
             ]);
@@ -114,6 +114,65 @@ class InventoryService
 
             return $wo->refresh();
         }, 3);
+    }
+
+    /**
+     * @param  list<string>  $paths
+     */
+    public function addAfterPhotos(WorkOrder $workOrder, array $paths, int $userId): WorkOrder
+    {
+        return DB::transaction(function () use ($workOrder, $paths, $userId) {
+            $wo = $this->lockForPhotoChange($workOrder);
+            $wo->update(['foto_after' => $this->mergeAfterPhotos($wo, $paths)]);
+            $this->audit($userId, 'wo.updated', $wo, ['keterangan' => 'Penambahan '.count($paths).' foto hasil perbaikan (after)']);
+
+            return $wo;
+        }, 3);
+    }
+
+    /**
+     * Remove one after photo from the work order and return its storage path.
+     */
+    public function removeAfterPhoto(WorkOrder $workOrder, string $photo, int $userId): string
+    {
+        return DB::transaction(function () use ($workOrder, $photo, $userId) {
+            $wo = $this->lockForPhotoChange($workOrder);
+            $path = $wo->afterPhotoPath($photo);
+            abort_unless($path !== null, 404);
+
+            $wo->update(['foto_after' => array_values(array_diff($wo->foto_after, [$path])) ?: null]);
+            $this->audit($userId, 'wo.updated', $wo, ['keterangan' => 'Penghapusan foto hasil perbaikan (after)']);
+
+            return $path;
+        }, 3);
+    }
+
+    private function lockForPhotoChange(WorkOrder $workOrder): WorkOrder
+    {
+        $wo = WorkOrder::query()->whereKey($workOrder->id)->lockForUpdate()->firstOrFail();
+        if ($wo->status === 'cancelled') {
+            throw ValidationException::withMessages([
+                'foto_after' => 'Work Order ini telah dibatalkan sehingga foto hasil perbaikan tidak dapat diubah.',
+            ]);
+        }
+
+        return $wo;
+    }
+
+    /**
+     * @param  list<string>  $paths
+     * @return list<string>|null
+     */
+    private function mergeAfterPhotos(WorkOrder $wo, array $paths): ?array
+    {
+        $photos = [...($wo->foto_after ?? []), ...$paths];
+        if (count($photos) > WorkOrder::MAX_AFTER_PHOTOS) {
+            throw ValidationException::withMessages([
+                'foto_after' => 'Foto After maksimal '.WorkOrder::MAX_AFTER_PHOTOS.' foto. Work Order ini sudah memiliki '.count($wo->foto_after ?? []).' foto.',
+            ]);
+        }
+
+        return $photos ?: null;
     }
 
     public function reverseExchange(TransaksiPenukaran $penukaran, string $alasan, int $userId): TransaksiPenukaran

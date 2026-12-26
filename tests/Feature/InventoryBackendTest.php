@@ -72,13 +72,13 @@ class InventoryBackendTest extends TestCase
         $this->assertSame(1, $f['broken']->fresh()->stok_repair);
         $this->assertNotNull($trx->workOrder);
         $this->assertSame($f['replacement']->id, $trx->replacement_barang_id);
-        $wo = $service->complete($trx->workOrder, ['hasil' => 'berhasil', 'rincian_perbaikan' => 'Sudah diuji', 'foto_after' => 'inventory/after/test.jpg'], $f['user']->id);
+        $wo = $service->complete($trx->workOrder, ['hasil' => 'berhasil', 'rincian_perbaikan' => 'Sudah diuji', 'foto_after' => ['inventory/after/test.jpg']], $f['user']->id);
         $this->assertSame('completed', $wo->status);
         $this->assertSame(0, $f['broken']->fresh()->stok_repair);
         $this->assertSame(1, $f['broken']->fresh()->stok_ready);
         $this->assertSame(3, DB::table('inventory_audit_logs')->where('user_id', $f['user']->id)->count());
         try {
-            $service->complete($wo, ['hasil' => 'berhasil', 'rincian_perbaikan' => 'Ulang', 'foto_after' => 'test.jpg'], $f['user']->id);
+            $service->complete($wo, ['hasil' => 'berhasil', 'rincian_perbaikan' => 'Ulang', 'foto_after' => ['test.jpg']], $f['user']->id);
             $this->fail('WO closed twice');
         } catch (ValidationException) {
             $this->assertSame(1, $f['broken']->fresh()->stok_ready);
@@ -108,7 +108,7 @@ class InventoryBackendTest extends TestCase
         $f = $this->fixtures();
         $service = app(InventoryService::class);
         $trx = $service->exchange($this->exchangeData($f), $f['user']->id);
-        $wo = $service->complete($trx->workOrder, ['hasil' => 'gagal', 'rincian_perbaikan' => 'Tidak layak', 'foto_after' => 'after.jpg'], $f['user']->id);
+        $wo = $service->complete($trx->workOrder, ['hasil' => 'gagal', 'rincian_perbaikan' => 'Tidak layak', 'foto_after' => ['after.jpg']], $f['user']->id);
         $this->assertSame('failed', $wo->status);
         $this->assertSame(0, $f['broken']->fresh()->stok_ready);
         $this->assertSame(1, $f['broken']->fresh()->stok_scrap);
@@ -166,16 +166,16 @@ class InventoryBackendTest extends TestCase
         $closed = $this->post("/test-inventory/wo/{$woId}/complete", [
             'hasil' => 'berhasil',
             'rincian_perbaikan' => 'Diganti sparepart',
-            'foto_after' => UploadedFile::fake()->image('after.jpg'),
+            'foto_after' => [UploadedFile::fake()->image('after.jpg')],
         ], ['Accept' => 'application/json'])->assertOk()->assertJsonPath('status', 'completed');
-        Storage::disk('local')->assertExists($closed->json('foto_after'));
+        Storage::disk('local')->assertExists($closed->json('foto_after.0'));
         $this->assertSame(1, $f['broken']->fresh()->stok_ready);
 
         // User can update or add photo after later
         $updatedWo = $this->post(route('wo.foto_after.update', $woId), [
-            'foto_after' => UploadedFile::fake()->image('after_updated.jpg'),
+            'foto_after' => [UploadedFile::fake()->image('after_updated.jpg')],
         ], ['Accept' => 'application/json'])->assertOk();
-        Storage::disk('local')->assertExists($updatedWo->json('foto_after'));
+        Storage::disk('local')->assertExists($updatedWo->json('foto_after'))->assertCount('inventory/after', 2);
     }
 
     public function test_photo_caching_and_etag_returns_304(): void

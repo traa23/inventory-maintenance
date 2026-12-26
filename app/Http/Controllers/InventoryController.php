@@ -15,6 +15,7 @@ use Illuminate\Http\JsonResponse;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Http\Response;
+use Illuminate\Http\UploadedFile;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Hash;
 use Illuminate\Support\Facades\Storage;
@@ -75,18 +76,25 @@ class InventoryController extends Controller
      * Compress an uploaded image to reduce storage size.
      * Returns the stored path.
      */
-    private function compressAndStore(Request $request, string $field, string $directory): ?string
+    private function compressAndStore(UploadedFile $file, string $directory): string
     {
-        $file = $request->file($field);
-        if (! $file) {
-            return null;
-        }
-
         $image = @imagecreatefromstring(file_get_contents($file->getPathname()));
         if (! $image) {
             // Fallback: store without compression if GD can't process it
             return $file->store($directory, 'local');
         }
+
+        // Phone cameras store the rotation as metadata, which is lost once the image is re-encoded
+        $orientation = $file->getMimeType() === 'image/jpeg' ? (@exif_read_data($file->getPathname())['Orientation'] ?? 1) : 1;
+        $angle = [3 => 180, 6 => -90, 8 => 90][$orientation] ?? 0;
+        if ($angle !== 0) {
+            $image = imagerotate($image, $angle, 0);
+        }
+
+        // WebP cannot be written from palette images such as GIF and 8-bit PNG
+        imagepalettetotruecolor($image);
+        imagealphablending($image, false);
+        imagesavealpha($image, true);
 
         // Resize if larger than 1280px on any side (optimal resolution for physical tools inspection)
         $width = imagesx($image);
@@ -98,6 +106,8 @@ class InventoryController extends Controller
             $newWidth = (int) round($width * $ratio);
             $newHeight = (int) round($height * $ratio);
             $resized = imagecreatetruecolor($newWidth, $newHeight);
+            imagealphablending($resized, false);
+            imagesavealpha($resized, true);
             imagecopyresampled($resized, $image, 0, 0, 0, 0, $newWidth, $newHeight, $width, $height);
             imagedestroy($image);
             $image = $resized;
@@ -341,7 +351,7 @@ class InventoryController extends Controller
         // Handle optional photo with compression
         $path = null;
         if ($request->hasFile('foto_before')) {
-            $path = $this->compressAndStore($request, 'foto_before', 'inventory/before');
+            $path = $this->compressAndStore($request->file('foto_before'), 'inventory/before');
         }
 
         try {
@@ -385,28 +395,11 @@ class InventoryController extends Controller
         $data = $request->validate([
             'hasil' => ['required', Rule::in(['berhasil', 'gagal'])],
             'rincian_perbaikan' => ['required', 'string', 'max:10000'],
-            'foto_after' => ['nullable', 'image', 'max:5120'],
-        ]);
+            'foto_after' => ['nullable', 'array', 'max:'.WorkOrder::MAX_AFTER_PHOTOS],
+            'foto_after.*' => ['image', 'max:5120'],
+        ], $this->afterPhotoMessages());
 
-        $previousPath = $workOrder->foto_after;
-        $path = null;
-        if ($request->hasFile('foto_after')) {
-            $path = $this->compressAndStore($request, 'foto_after', 'inventory/after');
-        }
-
-        try {
-            $data['foto_after'] = $path;
-            $wo = $this->inventory->complete($workOrder, $data, $id);
-        } catch (\Throwable $exception) {
-            if ($path) {
-                Storage::disk('local')->delete($path);
-            }
-            throw $exception;
-        }
-
-        if ($path && $previousPath) {
-            Storage::disk('local')->delete($previousPath);
-        }
+        $wo = $this->storeAfterPhotos($request, fn (array $paths) => $this->inventory->complete($workOrder, [...$data, 'foto_after' => $paths], $id));
 
         if ($this->wantsInertia($request)) {
             $statusText = $data['hasil'] === 'berhasil' ? 'diselesaikan dengan status Siap Pakai' : 'ditutup dengan status Gagal / Afkir (Scrap)';
@@ -422,25 +415,11 @@ class InventoryController extends Controller
     {
         $id = $this->user($request);
         $request->validate([
-            'foto_after' => ['required', 'image', 'max:5120'],
-        ]);
+            'foto_after' => ['required', 'array', 'max:'.WorkOrder::MAX_AFTER_PHOTOS],
+            'foto_after.*' => ['image', 'max:5120'],
+        ], $this->afterPhotoMessages());
 
-        if ($workOrder->status === 'cancelled') {
-            throw ValidationException::withMessages([
-                'foto_after' => 'Work Order ini telah dibatalkan sehingga foto hasil perbaikan tidak dapat ditambahkan.',
-            ]);
-        }
-
-        $oldPath = $workOrder->foto_after;
-        $path = $this->compressAndStore($request, 'foto_after', 'inventory/after');
-
-        DB::transaction(function () use ($workOrder, $path, $oldPath, $id) {
-            $workOrder->update(['foto_after' => $path]);
-            if ($oldPath && Storage::disk('local')->exists($oldPath)) {
-                Storage::disk('local')->delete($oldPath);
-            }
-            $this->inventory->audit($id, 'wo.updated', $workOrder, ['keterangan' => 'Pembaruan foto fisik hasil perbaikan (after)']);
-        });
+        $workOrder = $this->storeAfterPhotos($request, fn (array $paths) => $this->inventory->addAfterPhotos($workOrder, $paths, $id));
 
         if ($this->wantsInertia($request)) {
             return redirect()->route('wo.show', $workOrder)
@@ -450,10 +429,54 @@ class InventoryController extends Controller
         return response()->json($workOrder->refresh());
     }
 
+    public function deleteFotoAfter(Request $request, WorkOrder $workOrder, string $photo): JsonResponse|RedirectResponse
+    {
+        $path = $this->inventory->removeAfterPhoto($workOrder, $photo, $this->user($request));
+        Storage::disk('local')->delete($path);
+
+        return $this->respond($request, $workOrder->refresh(), 200, 'Foto hasil perbaikan berhasil dihapus.');
+    }
+
+    /**
+     * Compress the uploaded after photos and hand their paths to the callback,
+     * removing the new files again when the callback fails.
+     *
+     * @param  \Closure(list<string>): WorkOrder  $save
+     */
+    private function storeAfterPhotos(Request $request, \Closure $save): WorkOrder
+    {
+        $paths = [];
+
+        try {
+            foreach ($request->file('foto_after', []) as $file) {
+                $paths[] = $this->compressAndStore($file, 'inventory/after');
+            }
+
+            return $save($paths);
+        } catch (\Throwable $exception) {
+            Storage::disk('local')->delete($paths);
+            throw $exception;
+        }
+    }
+
+    /**
+     * @return array<string, string>
+     */
+    private function afterPhotoMessages(): array
+    {
+        return [
+            'foto_after.required' => 'Pilih minimal satu foto.',
+            'foto_after.max' => 'Foto After maksimal '.WorkOrder::MAX_AFTER_PHOTOS.' foto.',
+            'foto_after.*.image' => 'File harus berupa gambar (JPG, PNG, atau WEBP).',
+            'foto_after.*.max' => 'Ukuran setiap foto maksimal 5 MB.',
+            'foto_after.*.uploaded' => 'Foto gagal diunggah. Silakan coba lagi.',
+        ];
+    }
+
     public function auditLogs(Request $request): JsonResponse
     {
         $this->user($request);
-        abort_unless($request->user()?->email === User::SUPER_ADMIN_EMAIL, 403, 'Akses ditolak. Fitur Audit Trail hanya untuk Administrator Utama ('.User::SUPER_ADMIN_EMAIL.').');
+        abort_unless($request->user()?->isSuperAdmin(), 403, 'Akses ditolak. Fitur Audit Trail hanya untuk Administrator Utama.');
 
         return response()->json(DB::table('inventory_audit_logs')->orderByDesc('id')->paginate(25));
     }
@@ -478,7 +501,7 @@ class InventoryController extends Controller
             'trx' => $workOrder->transaksiPenukaran,
             'wo' => $workOrder,
             'before' => null,
-            'after' => null,
+            'after' => [],
         ])->header('Content-Security-Policy', "default-src 'none'; style-src 'unsafe-inline'")
             ->header('X-Content-Type-Options', 'nosniff');
     }
@@ -671,7 +694,7 @@ class InventoryController extends Controller
     public function storeUser(Request $request): JsonResponse|RedirectResponse
     {
         $adminId = $this->user($request);
-        abort_unless($request->user()?->email === User::SUPER_ADMIN_EMAIL, 403, 'Akses ditolak. Fitur Kelola Pengguna hanya untuk Administrator Utama ('.User::SUPER_ADMIN_EMAIL.').');
+        abort_unless($request->user()?->isSuperAdmin(), 403, 'Akses ditolak. Fitur Kelola Pengguna hanya untuk Administrator Utama.');
         $data = $request->validate([
             'name' => ['required', 'string', 'max:255'],
             'email' => ['required', 'string', 'email', 'max:255', 'unique:users,email'],
@@ -691,7 +714,7 @@ class InventoryController extends Controller
     public function updateUser(Request $request, User $user): JsonResponse|RedirectResponse
     {
         $adminId = $this->user($request);
-        abort_unless($request->user()?->email === User::SUPER_ADMIN_EMAIL, 403, 'Akses ditolak. Fitur Kelola Pengguna hanya untuk Administrator Utama ('.User::SUPER_ADMIN_EMAIL.').');
+        abort_unless($request->user()?->isSuperAdmin(), 403, 'Akses ditolak. Fitur Kelola Pengguna hanya untuk Administrator Utama.');
         $data = $request->validate([
             'name' => ['sometimes', 'required', 'string', 'max:255'],
             'email' => ['sometimes', 'required', 'string', 'email', 'max:255', Rule::unique('users', 'email')->ignore($user->id)],
@@ -700,6 +723,10 @@ class InventoryController extends Controller
             'departemen' => ['nullable', 'string', 'max:100'],
             'aktif' => ['sometimes', 'boolean'],
         ]);
+
+        if ($user->id === $adminId && ! ($data['aktif'] ?? true)) {
+            throw ValidationException::withMessages(['aktif' => 'Anda tidak dapat menonaktifkan akun yang sedang Anda gunakan.']);
+        }
 
         if (! empty($data['password'])) {
             $data['password'] = Hash::make($data['password']);
@@ -716,7 +743,7 @@ class InventoryController extends Controller
     public function deleteUser(Request $request, User $user): JsonResponse|RedirectResponse
     {
         $adminId = $this->user($request);
-        abort_unless($request->user()?->email === User::SUPER_ADMIN_EMAIL, 403, 'Akses ditolak. Fitur Kelola Pengguna hanya untuk Administrator Utama ('.User::SUPER_ADMIN_EMAIL.').');
+        abort_unless($request->user()?->isSuperAdmin(), 403, 'Akses ditolak. Fitur Kelola Pengguna hanya untuk Administrator Utama.');
         if ($user->id === $adminId) {
             throw ValidationException::withMessages(['user' => 'Demi keamanan sistem administrasi, Anda tidak dapat menonaktifkan akun yang sedang aktif digunakan.']);
         }
@@ -921,7 +948,7 @@ class InventoryController extends Controller
     {
         $userId = $this->user($request);
         $user = User::findOrFail($userId);
-        abort_unless($user->email === User::SUPER_ADMIN_EMAIL, 403, 'Akses ditolak. Pengunduhan cadangan database hanya untuk Administrator Utama ('.User::SUPER_ADMIN_EMAIL.').');
+        abort_unless($user->isSuperAdmin(), 403, 'Akses ditolak. Pengunduhan cadangan database hanya untuk Administrator Utama.');
 
         $database = config('database.connections.mysql.database');
         $filename = 'backup_besmindo_'.$database.'_'.now()->format('Ymd_His').'.sql';

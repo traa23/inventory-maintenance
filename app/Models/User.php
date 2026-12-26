@@ -17,14 +17,12 @@ class User extends Authenticatable
     /** @use HasFactory<UserFactory> */
     use HasFactory, Notifiable;
 
-    public const SUPER_ADMIN_EMAIL = 'admin@besmindo.com';
-
     /**
      * Determine whether the user is the super administrator.
      */
     public function isSuperAdmin(): bool
     {
-        return $this->email === self::SUPER_ADMIN_EMAIL;
+        return (bool) $this->is_super_admin;
     }
 
     /**
@@ -46,6 +44,7 @@ class User extends Authenticatable
             'email_verified_at' => 'datetime',
             'password' => 'hashed',
             'aktif' => 'boolean',
+            'is_super_admin' => 'boolean',
         ];
     }
 }

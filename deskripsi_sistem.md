@@ -116,19 +116,19 @@ Sistem menerapkan **7 Lapis Pengamanan Ketat** (*Defense-in-Depth*):
 
 ---
 
-### 2.8 Super Administrator Boundary (Hak Akses Eksklusif admin@besmindo.com)
+### 2.8 Super Administrator Boundary (Hak Akses Eksklusif Super Admin)
 - **Aturan Mutlak:** Tiga fitur paling sensitif dan kritikal dalam sistem:
   1. **Audit Trail** (`/admin/audit`) - Pelacakan seluruh histori mutasi dan aktivitas sistem.
   2. **Kelola Pengguna (User Management)** (`/admin/users`) - Penambahan akun baru, modifikasi peran/departemen, reset password, dan aktivasi/deaktivasi akun staf.
   3. **Cadangan Basis Data (Database Backup)** (`/admin/backup` dan `/admin/backup/download`) - Inspeksi struktur tabel dan pengunduhan berkas dump SQL lengkap.
-  **HANYA** dapat diakses oleh satu akun khusus yaitu **`admin@besmindo.com`**.
+  **HANYA** dapat diakses oleh akun dengan kolom **`users.is_super_admin = true`** (awalnya akun `admin@besmindo.com`). Hak ini tidak bergantung pada alamat email dan hanya dapat diberikan lewat server: `php artisan user:super-admin {email}`.
 - **Otorisasi Backend (Middleware `EnsureSuperAdmin`):**
   - Seluruh rute `/admin/audit`, `/admin/users`, `/admin/backup`, `/admin/backup/download` dilindungi oleh middleware `super_admin`.
-  - Jika pengguna yang masuk bukan `admin@besmindo.com` (meskipun memiliki peran `admin`, `supervisor`, atau `operator`), request seketika **DITOLAK dengan status HTTP 403 Forbidden**.
+  - Jika pengguna yang masuk bukan Super Admin (meskipun memiliki peran `admin`, `supervisor`, atau `operator`), request seketika **DITOLAK dengan status HTTP 403 Forbidden**.
   - Pemeriksaan berlapis (*Defense in Depth*) juga disematkan di tingkat Controller (`InventoryController.php` dan `InventoryPageController.php`).
 - **Otorisasi Frontend (Sidebar Navigation):**
-  - Komponen `AppSidebar` memeriksa email pengguna yang sedang login (`user.email === 'admin@besmindo.com'`).
-  - Bagian menu navigasi **"Keamanan & Pengaturan"** (Audit Trail, Kelola Pengguna, Cadangan Database) **disembunyikan sepenuhnya** dari sidebar untuk semua akun selain `admin@besmindo.com`.
+  - Komponen `AppSidebar` memeriksa `auth.is_super_admin` pengguna yang sedang login.
+  - Bagian menu navigasi **"Keamanan & Pengaturan"** (Audit Trail, Kelola Pengguna, Cadangan Database) **disembunyikan sepenuhnya** dari sidebar untuk semua akun selain Super Admin.
 - **Implementasi pada Re-engineering React + Supabase:**
   - Supabase RLS Policy pada tabel `inventory_audit_logs` dan `app_users` (untuk operasi tulis/baca administratif) wajib memvalidasi `auth.jwt() ->> 'email' = 'admin@besmindo.com'`.
   - Di frontend React (shadcn-admin), grup menu navigasi Keamanan & Pengaturan hanya dirender jika `user?.email === 'admin@besmindo.com'`.
@@ -266,7 +266,7 @@ Seluruh 12 fitur berikut adalah fitur yang benar-benar aktif di sistem saat ini:
    - Tabel WO dengan filter status tab (`open`, `in_progress`, `completed`, `failed`), pencarian nomor WO atau kode barang.
    - Halaman detail WO (`/admin/wo/{id}`).
    - Form modal serah terima / Handover (`POST /admin/wo/{id}/handover`): input hasil perbaikan, rincian teknis, dan upload foto after.
-   - Pembaruan foto after jika ada revisi (`POST /admin/wo/{id}/foto-after`).
+   - Foto after maksimal 3 per WO: tambah (`POST /admin/wo/{id}/foto-after`, field `foto_after[]`) dan hapus (`DELETE /admin/wo/{id}/foto-after/{nama_file}`).
    - Cetak Surat Perintah Kerja / SPK WO (`GET /admin/wo/{id}/print`).
    - Cetak Laporan Hasil Perbaikan / Handover (`GET /admin/wo/{id}/hasil/print`).
    - Ekspor data WO ke CSV (`GET /admin/wo/export`).
