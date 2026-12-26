@@ -52,7 +52,12 @@ export default function PenukaranCreate({
         label: `${item.kode_barang ? `${item.kode_barang} · ` : ""}${item.nama_barang || item.nama}`,
         nama: item.nama_barang || item.nama,
         kode: item.kode_barang || "",
-        sublabel: `Kode: ${item.kode_barang || "—"} · Kategori: ${item.kategori || "Umum"}`,
+        sublabel: [
+            `Kode: ${item.kode_barang || "—"}`,
+            item.part_number && `PN: ${item.part_number}`,
+            item.lokasi_rak && `Rak: ${item.lokasi_rak}`,
+            `Kategori: ${item.kategori || "Umum"}`,
+        ].filter(Boolean).join(" · "),
         badge: item.stok_ready != null ? `Stok Ready: ${item.stok_ready}` : null,
     }));
 
@@ -99,14 +104,14 @@ export default function PenukaranCreate({
     const handleApplyBarcode = (code) => {
         const clean = code.trim().toLowerCase();
         if (!clean) return;
-        const matched = barangList.find(
-            (b) =>
-                (b.kode_barang && b.kode_barang.toLowerCase() === clean) ||
-                (b.part_number && b.part_number.toLowerCase() === clean) ||
-                (b.nama_barang && b.nama_barang.toLowerCase() === clean),
-        );
+        const matches = ["kode_barang", "part_number", "nama_barang"]
+            .map((key) => barangList.filter((b) => b[key]?.toLowerCase() === clean))
+            .find((found) => found.length) ?? [];
+        const [matched] = matches;
 
-        if (matched) {
+        if (matches.length > 1) {
+            setScanError(`"${code}" dipakai ${matches.length} barang: ${matches.map((b) => b.kode_barang).join(", ")}. Masukkan kode barangnya.`);
+        } else if (matched) {
             if (scannerTarget === "broken") {
                 setData("master_barang_id", matched.id);
             } else if (scannerTarget === "replacement") {

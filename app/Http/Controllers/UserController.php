@@ -78,8 +78,7 @@ class UserController extends Controller
             unset($data['password']);
         }
 
-        $user->update($data);
-        $this->inventory->audit($adminId, 'user.updated', $user, ['updated_fields' => array_keys($data)]);
+        $this->inventory->updateAudited($adminId, 'user.updated', $user, $data);
 
         return $this->respond($request, $user->refresh(), 200, 'Akun pengguna '.$user->name.' berhasil diperbarui.');
     }

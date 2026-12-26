@@ -6,11 +6,13 @@ export const config = {
         title: "Master Barang",
         desc: "Kelola katalog aset dan ketersediaan stok peralatan siap pakai.",
         endpoint: urls.barang,
+        searchPlaceholder: "Cari kode, nama, part number, rak...",
         key: "barang",
         columns: [
             ["kode_barang", "Kode Barang"],
             ["nama_barang", "Nama Barang"],
             ["kategori", "Kategori"],
+            ["lokasi_rak", "Lokasi Rak"],
             ["stok_ready", "Stok Ready"],
             ["min_stok", "Batas Min"],
             ["satuan", "Satuan"],
@@ -27,6 +29,8 @@ export const config = {
         defaults: {
             kode_barang: "",
             nama_barang: "",
+            part_number: "",
+            lokasi_rak: "",
             kategori: "",
             spesifikasi: "",
             satuan: "unit",
@@ -39,6 +43,7 @@ export const config = {
         title: "PIC Lapangan",
         desc: "Data penanggung jawab lapangan yang berwenang menukar barang.",
         endpoint: urls.pic,
+        searchPlaceholder: "Cari nama, NIK, departemen...",
         key: "pic",
         columns: [
             ["nama", "Nama PIC"],
@@ -64,6 +69,7 @@ export const config = {
         title: "Teknisi Maintenance",
         desc: "Data teknisi internal penerima penugasan work order perbaikan.",
         endpoint: urls.teknisi,
+        searchPlaceholder: "Cari nama, keahlian, kontak...",
         key: "teknisi",
         columns: [
             ["nama", "Nama Teknisi"],

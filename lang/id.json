@@ -1,4 +1,5 @@
 {
     "(and :count more error)": "(dan :count kesalahan lainnya)",
-    "(and :count more errors)": "(dan :count kesalahan lainnya)"
+    "(and :count more errors)": "(dan :count kesalahan lainnya)",
+    "This action is unauthorized.": "Anda tidak memiliki izin untuk membuka halaman atau melakukan tindakan ini."
 }

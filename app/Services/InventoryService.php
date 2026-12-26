@@ -7,16 +7,18 @@ use App\Models\StockAdjustment;
 use App\Models\Teknisi;
 use App\Models\TransaksiPenukaran;
 use App\Models\WorkOrder;
+use Illuminate\Database\Eloquent\Model;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\DB;
-use Illuminate\Support\Str;
 use Illuminate\Validation\ValidationException;
 
 class InventoryService
 {
+    public function __construct(private readonly DocumentNumber $numbers) {}
+
     public function exchange(array $data, int $userId): TransaksiPenukaran
     {
-        return DB::transaction(function () use ($data, $userId) {
+        return $this->numbers->reserve(fn () => DB::transaction(function () use ($data, $userId) {
             // Consistent lock ordering avoids deadlocks when the replacement and broken item differ.
             $ids = array_unique([$data['master_barang_id'], $data['replacement_barang_id']]);
             sort($ids, SORT_NUMERIC);
@@ -48,7 +50,7 @@ class InventoryService
             $broken->increment($data['status_awal'] === 'repair' ? 'stok_repair' : 'stok_scrap', $quantity);
 
             $trx = TransaksiPenukaran::create([
-                'nomor_transaksi' => 'TRX-'.Str::ulid(),
+                'nomor_transaksi' => $this->numbers->exchange(),
                 'master_barang_id' => $broken->id,
                 'replacement_barang_id' => $replacement->id,
                 'pic_lapangan_id' => $data['pic_lapangan_id'],
@@ -68,7 +70,7 @@ class InventoryService
 
             if ($data['status_awal'] === 'repair') {
                 $wo = WorkOrder::create([
-                    'nomor_wo' => 'WO-'.Str::ulid(),
+                    'nomor_wo' => $this->numbers->workOrder(),
                     'transaksi_penukaran_id' => $trx->id,
                     'master_barang_id' => $broken->id,
                     'teknisi_id' => $data['teknisi_id'],
@@ -84,7 +86,7 @@ class InventoryService
             }
 
             return $trx->load('workOrder');
-        }, 3);
+        }, 3));
     }
 
     public function complete(WorkOrder $workOrder, array $data, int $userId): WorkOrder
@@ -364,6 +366,29 @@ class InventoryService
 
             return $adjustment;
         }, 3);
+    }
+
+    /**
+     * Save new values and record what each changed field was before and is now.
+     *
+     * @param  array<string, mixed>  $data
+     */
+    public function updateAudited(int $userId, string $action, Model $model, array $data): void
+    {
+        DB::transaction(function () use ($userId, $action, $model, $data) {
+            $model->fill($data);
+            $changes = [];
+            foreach (array_keys($model->getDirty()) as $field) {
+                $changes[$field] = in_array($field, $model->getHidden(), true)
+                    ? 'diubah'
+                    : ['lama' => $model->getOriginal($field), 'baru' => $model->getAttribute($field)];
+            }
+            $model->save();
+
+            if ($changes) {
+                $this->audit($userId, $action, $model, $changes);
+            }
+        });
     }
 
     public function audit(int $userId, string $action, object $model, array $changes = []): void

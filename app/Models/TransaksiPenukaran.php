@@ -2,6 +2,7 @@
 
 namespace App\Models;
 
+use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
@@ -26,6 +27,24 @@ class TransaksiPenukaran extends Model
             'reversed_at' => 'datetime',
             'is_reversed' => 'boolean',
         ];
+    }
+
+    /**
+     * @param  array{search: string, start_date: string, end_date: string}  $filters
+     */
+    public function scopeFilter(Builder $query, array $filters): void
+    {
+        $barang = fn (Builder $q) => $q->whereAny(['nama_barang', 'kode_barang'], 'like', "%{$filters['search']}%");
+
+        $query
+            ->when($filters['start_date'], fn (Builder $q, string $date) => $q->whereDate('diterima_at', '>=', $date))
+            ->when($filters['end_date'], fn (Builder $q, string $date) => $q->whereDate('diterima_at', '<=', $date))
+            ->when($filters['search'], fn (Builder $q, string $search) => $q->where(fn (Builder $q) => $q
+                ->whereAny(['nomor_transaksi', 'nama_pekerja_lapangan', 'nomor_dokumen_pb'], 'like', "%$search%")
+                ->orWhereDate('diterima_at', 'like', "%$search%")
+                ->orWhereHas('picLapangan', fn (Builder $p) => $p->whereAny(['nama', 'departemen', 'nomor_identitas'], 'like', "%$search%"))
+                ->orWhereHas('masterBarang', $barang)
+                ->orWhereHas('barangPengganti', $barang)));
     }
 
     public function masterBarang(): BelongsTo

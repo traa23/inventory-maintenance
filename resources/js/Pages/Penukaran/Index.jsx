@@ -1,5 +1,5 @@
-import React, { useEffect, useState } from "react";
-import { Link, router } from "@inertiajs/react";
+import React from "react";
+import { Link } from "@inertiajs/react";
 import { ArrowRight, FileSpreadsheet, Plus, Printer } from "lucide-react";
 import {
     Button,
@@ -13,11 +13,13 @@ import {
     TableRow,
 } from "@/components/ui";
 import { Workspace } from "@/components/layout/Workspace";
+import { DateRangeFilter } from "@/components/shared/DateRangeFilter";
 import { Empty } from "@/components/shared/Empty";
 import { Pagination } from "@/components/shared/Pagination";
 import { SearchBox } from "@/components/shared/SearchBox";
 import { Status } from "@/components/shared/Status";
 import { useCanManageInventory } from "@/hooks/use-can-manage-inventory";
+import { useListFilters, withFilters } from "@/hooks/use-list-filters";
 import { fmtDate, fmtNumber, rows } from "@/lib/format";
 import { urls } from "@/lib/urls";
 
@@ -26,20 +28,11 @@ export default function PenukaranIndex({
     filters = {},
     canManage = true,
 }) {
-    const [search, setSearch] = useState(filters.search || "");
-
-    useEffect(() => {
-        const timer = setTimeout(() => {
-            if (search !== (filters.search || "")) {
-                router.get(urls.penukaran, search ? { search } : {}, {
-                    preserveState: true,
-                    replace: true,
-                });
-            }
-        }, 350);
-
-        return () => clearTimeout(timer);
-    }, [search, filters.search]);
+    const [filter, setFilter] = useListFilters(urls.penukaran, {
+        search: filters.search || "",
+        start_date: filters.start_date || "",
+        end_date: filters.end_date || "",
+    });
 
     const records = rows(penukaran);
     const canExport = useCanManageInventory();
@@ -56,7 +49,7 @@ export default function PenukaranIndex({
                 <div className="flex flex-wrap items-center gap-2">
                     {canExport && (
                         <Button asChild variant="outline" size="sm">
-                            <a href="/admin/penukaran/export" download>
+                            <a href={withFilters("/admin/penukaran/export", filter)} download>
                                 <FileSpreadsheet className="size-4 mr-1.5" />
                                 Ekspor Excel
                             </a>
@@ -74,7 +67,7 @@ export default function PenukaranIndex({
             }
         >
             <Card className="border-border shadow-xs">
-                <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between p-4 border-b border-border">
+                <div className="flex flex-col gap-3 lg:flex-row lg:items-center lg:justify-between p-4 border-b border-border">
                     <div>
                         <p className="text-sm font-semibold text-foreground">
                             Riwayat Transaksi Penukaran
@@ -84,11 +77,18 @@ export default function PenukaranIndex({
                             transaksi tercatat
                         </p>
                     </div>
-                    <SearchBox
-                        value={search}
-                        onChange={setSearch}
-                        placeholder="Cari nomor transaksi, PIC, barang rusak, barang pengganti..."
-                    />
+                    <div className="flex flex-wrap items-center gap-2">
+                        <DateRangeFilter
+                            start={filter.start_date}
+                            end={filter.end_date}
+                            onChange={setFilter}
+                        />
+                        <SearchBox
+                            value={filter.search}
+                            onChange={(search) => setFilter({ search })}
+                            placeholder="Cari nomor transaksi, PIC, barang..."
+                        />
+                    </div>
                 </div>
 
                 <CardContent className="p-0">
@@ -113,7 +113,7 @@ export default function PenukaranIndex({
                                     <TableRow key={item.id}>
                                         <TableCell>
                                             <Link
-                                                className="font-medium text-foreground hover:underline"
+                                                className="whitespace-nowrap font-medium text-foreground hover:underline"
                                                 href={`${urls.penukaran}/${item.id}`}
                                             >
                                                 {item.nomor_transaksi ||
@@ -127,7 +127,7 @@ export default function PenukaranIndex({
                                                 </div>
                                             )}
                                             <p className="text-xs text-muted-foreground">
-                                                {fmtDate(item.created_at)}
+                                                {fmtDate(item.diterima_at || item.created_at)}
                                             </p>
                                         </TableCell>
                                         <TableCell>
@@ -199,8 +199,8 @@ export default function PenukaranIndex({
                     ) : (
                         <Empty
                             label={
-                                search
-                                    ? "Tidak ada transaksi yang cocok dengan kata kunci pencarian."
+                                Object.values(filter).some(Boolean)
+                                    ? "Tidak ada transaksi yang cocok dengan pencarian atau tanggal ini."
                                     : "Belum ada transaksi penukaran barang. Klik tombol catat untuk memulai."
                             }
                         />

@@ -136,7 +136,7 @@ export default function WoIndex({ workOrders = [], filters = {} }) {
                                     <TableRow key={item.id}>
                                         <TableCell>
                                             <Link
-                                                className="font-medium text-foreground hover:underline"
+                                                className="whitespace-nowrap font-medium text-foreground hover:underline"
                                                 href={`${urls.wo}/${item.id}`}
                                             >
                                                 {item.nomor_wo || `#${item.id}`}

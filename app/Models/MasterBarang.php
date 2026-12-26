@@ -2,13 +2,15 @@
 
 namespace App\Models;
 
+use App\Models\Concerns\HasActiveStatus;
+use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\HasMany;
 
 class MasterBarang extends Model
 {
-    use HasFactory;
+    use HasActiveStatus, HasFactory;
 
     /** Highest quantity accepted by any stock input. */
     public const int MAX_STOCK = 1_000_000;
@@ -28,6 +30,16 @@ class MasterBarang extends Model
             'stok_scrap' => 'integer',
             'min_stok' => 'integer',
         ];
+    }
+
+    /**
+     * @param  array{search: string, status: string}  $filters
+     */
+    public function scopeFilter(Builder $query, array $filters): void
+    {
+        $query->filterStatus($filters['status'])->when($filters['search'], fn (Builder $q, string $search) => $q->whereAny(
+            ['kode_barang', 'nama_barang', 'part_number', 'kategori', 'lokasi_rak', 'spesifikasi'], 'like', "%$search%",
+        ));
     }
 
     public function transaksiPenukarans(): HasMany

@@ -9,6 +9,28 @@ use Illuminate\Http\Request;
 abstract class Controller
 {
     /**
+     * Read the search text, status and date range that a list or its export is filtered by.
+     *
+     * @return array{search: string, status: string, start_date: string, end_date: string}
+     */
+    protected function filters(Request $request): array
+    {
+        $data = $request->validate([
+            'search' => ['nullable', 'string', 'max:255'],
+            'status' => ['nullable', 'string', 'max:50'],
+            'start_date' => ['nullable', 'date_format:Y-m-d'],
+            'end_date' => ['nullable', 'date_format:Y-m-d'],
+        ]);
+
+        return [
+            'search' => trim($data['search'] ?? ''),
+            'status' => $data['status'] ?? '',
+            'start_date' => $data['start_date'] ?? '',
+            'end_date' => $data['end_date'] ?? '',
+        ];
+    }
+
+    /**
      * Return the id of the signed-in user, who must be active.
      */
     protected function userId(Request $request): int

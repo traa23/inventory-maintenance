@@ -35,8 +35,7 @@ class ProfileController extends Controller
             'departemen' => ['nullable', 'string', 'max:100'],
         ]);
 
-        $user->update($data);
-        $this->inventory->audit($userId, 'profile.updated', $user, ['updated_fields' => array_keys($data)]);
+        $this->inventory->updateAudited($userId, 'profile.updated', $user, $data);
 
         return $this->respond($request, $user->refresh(), 200, 'Informasi profil akun Anda berhasil diperbarui.');
     }

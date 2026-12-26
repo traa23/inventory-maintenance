@@ -19,14 +19,15 @@ class PicController extends Controller
     public function index(Request $request): Response
     {
         $query = PicLapangan::query();
-        if ($search = $request->string('search')->trim()->toString()) {
+        $filters = $this->filters($request);
+        if ($search = $filters['search']) {
             $query->where(fn ($q) => $q->where('nama', 'like', "%$search%")
                 ->orWhere('nomor_identitas', 'like', "%$search%")
                 ->orWhere('departemen', 'like', "%$search%")
                 ->orWhere('lokasi', 'like', "%$search%"));
         }
 
-        return Inertia::render('Pic/Index', ['pic' => $query->orderBy('nama')->paginate(15)->withQueryString(), 'filters' => ['search' => $search ?? ''], 'canManage' => (bool) $request->user()?->canManageInventory()]);
+        return Inertia::render('Pic/Index', ['pic' => $query->filterStatus($filters['status'])->orderBy('nama')->paginate(15)->withQueryString(), 'filters' => $filters, 'canManage' => (bool) $request->user()?->canManageInventory()]);
     }
 
     public function store(Request $request): JsonResponse|RedirectResponse
@@ -59,10 +60,7 @@ class PicController extends Controller
             'lokasi' => ['nullable', 'string', 'max:100'],
             'aktif' => ['sometimes', 'boolean'],
         ]);
-        DB::transaction(function () use ($pic, $data, $id) {
-            $pic->update($data);
-            $this->inventory->audit($id, 'pic.updated', $pic, $data);
-        });
+        $this->inventory->updateAudited($id, 'pic.updated', $pic, $data);
 
         return $this->respond($request, $pic->refresh(), 200, 'Data personel PIC Lapangan '.$pic->nama.' berhasil diperbarui.');
     }

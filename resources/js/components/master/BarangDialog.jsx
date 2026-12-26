@@ -74,6 +74,30 @@ export function BarangDialog({ item, open, onOpenChange }) {
                                 />
                             </Field>
                             <Field
+                                label="Part Number"
+                                error={errors.part_number}
+                                hint="Nomor dari pabrik, bisa dipakai saat scan"
+                            >
+                                <Input
+                                    value={data.part_number ?? ""}
+                                    onChange={(e) => setData("part_number", e.target.value)}
+                                    placeholder="Misal: FF-5052"
+                                    maxLength={100}
+                                />
+                            </Field>
+                            <Field
+                                label="Lokasi Rak"
+                                error={errors.lokasi_rak}
+                                hint="Ikut tercetak di label QR"
+                            >
+                                <Input
+                                    value={data.lokasi_rak ?? ""}
+                                    onChange={(e) => setData("lokasi_rak", e.target.value)}
+                                    placeholder="Misal: Rak A-03"
+                                    maxLength={100}
+                                />
+                            </Field>
+                            <Field
                                 label="Kategori Peralatan"
                                 error={errors.kategori}
                                 hint="Kelompok klasifikasi aset"
@@ -191,9 +215,9 @@ export function BarangDialog({ item, open, onOpenChange }) {
                         </div>
 
                         <Field
-                            label="Spesifikasi Teknis / Lokasi Rak"
+                            label="Spesifikasi Teknis"
                             error={errors.spesifikasi}
-                            hint="Rincian dimensi, toleransi tekanan, letak rak gudang, atau catatan tambahan"
+                            hint="Rincian dimensi, toleransi tekanan, atau catatan tambahan"
                         >
                             <Textarea
                                 rows={3}

@@ -1,5 +1,4 @@
-import React, { useEffect, useState } from "react";
-import { router } from "@inertiajs/react";
+import React from "react";
 import {
     Badge,
     Card,
@@ -12,27 +11,20 @@ import {
     TableRow,
 } from "@/components/ui";
 import { Workspace } from "@/components/layout/Workspace";
+import { DateRangeFilter } from "@/components/shared/DateRangeFilter";
 import { Empty } from "@/components/shared/Empty";
 import { Pagination } from "@/components/shared/Pagination";
 import { SearchBox } from "@/components/shared/SearchBox";
-import { fmtDate, fmtNumber, rows } from "@/lib/format";
+import { useListFilters } from "@/hooks/use-list-filters";
+import { fmtNumber, rows } from "@/lib/format";
+import { urls } from "@/lib/urls";
 
 export default function AuditIndex({ activities = [], filters = {} }) {
-    const [search, setSearch] = useState(filters.search || "");
-
-    useEffect(() => {
-        const timer = setTimeout(() => {
-            if (search !== (filters.search || "")) {
-                router.get("/admin/audit", search ? { search } : {}, {
-                    preserveState: true,
-                    replace: true,
-                });
-            }
-        }, 350);
-
-        return () => clearTimeout(timer);
-    }, [search, filters.search]);
-
+    const [filter, setFilter] = useListFilters(urls.audit, {
+        search: filters.search || "",
+        start_date: filters.start_date || "",
+        end_date: filters.end_date || "",
+    });
     const records = rows(activities);
 
     return (
@@ -42,7 +34,7 @@ export default function AuditIndex({ activities = [], filters = {} }) {
             breadcrumbs={[{ label: "Keamanan & Pengaturan" }, { label: "Audit Trail" }]}
         >
             <Card className="border-border shadow-xs">
-                <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between p-4 border-b border-border">
+                <div className="flex flex-col gap-3 lg:flex-row lg:items-center lg:justify-between p-4 border-b border-border">
                     <div>
                         <p className="text-sm font-semibold text-foreground">
                             Riwayat Aktivitas Pengguna
@@ -52,11 +44,18 @@ export default function AuditIndex({ activities = [], filters = {} }) {
                             aktivitas tercatat
                         </p>
                     </div>
-                    <SearchBox
-                        value={search}
-                        onChange={setSearch}
-                        placeholder="Cari aktivitas / pengguna..."
-                    />
+                    <div className="flex flex-wrap items-center gap-2">
+                        <DateRangeFilter
+                            start={filter.start_date}
+                            end={filter.end_date}
+                            onChange={setFilter}
+                        />
+                        <SearchBox
+                            value={filter.search}
+                            onChange={(search) => setFilter({ search })}
+                            placeholder="Cari jenis aksi / pengguna..."
+                        />
+                    </div>
                 </div>
 
                 <CardContent className="p-0">
@@ -72,48 +71,32 @@ export default function AuditIndex({ activities = [], filters = {} }) {
                                 </TableRow>
                             </TableHeader>
                             <TableBody>
-                                {records.map((item, index) => (
-                                    <TableRow key={item.id ?? index}>
+                                {records.map((item) => (
+                                    <TableRow key={item.id}>
                                         <TableCell className="whitespace-nowrap text-xs text-muted-foreground">
-                                            {item.created_at_human ||
-                                                fmtDate(item.created_at)}
+                                            {item.waktu}
                                         </TableCell>
                                         <TableCell className="font-medium text-foreground">
-                                            {item.user?.name ||
-                                                item.actor?.name ||
-                                                "Sistem"}
+                                            {item.pengguna}
                                         </TableCell>
                                         <TableCell>
                                             <Badge
                                                 variant="outline"
-                                                className="text-[11px] font-normal"
+                                                className="whitespace-nowrap text-[11px] font-normal"
                                             >
-                                                {item.action_label ||
-                                                    item.action ||
-                                                    item.aksi ||
-                                                    "Aktivitas"}
+                                                {item.aksi}
                                             </Badge>
                                         </TableCell>
-                                        <TableCell>
-                                            <span className="font-medium text-foreground">
-                                                {item.subject_label ||
-                                                    item.subject_type_label ||
-                                                    item.model ||
-                                                    "—"}
-                                            </span>
-                                            {(item.subject_id ||
-                                                item.model_id) && (
-                                                <span className="ml-1 text-xs text-muted-foreground font-mono">
-                                                    #
-                                                    {item.subject_id ||
-                                                        item.model_id}
-                                                </span>
-                                            )}
+                                        <TableCell className="min-w-40">
+                                            <p className="font-medium text-foreground">
+                                                {item.objek_nama}
+                                            </p>
+                                            <p className="text-xs text-muted-foreground">
+                                                {item.objek}
+                                            </p>
                                         </TableCell>
-                                        <TableCell className="max-w-lg text-xs text-muted-foreground leading-relaxed">
-                                            {item.perubahan_ringkasan ||
-                                                item.description ||
-                                                "—"}
+                                        <TableCell className="wrap-anywhere min-w-64 max-w-lg text-xs text-muted-foreground leading-relaxed">
+                                            {item.perubahan}
                                         </TableCell>
                                     </TableRow>
                                 ))}
@@ -122,8 +105,8 @@ export default function AuditIndex({ activities = [], filters = {} }) {
                     ) : (
                         <Empty
                             label={
-                                search
-                                    ? "Tidak ada aktivitas yang cocok dengan kata kunci pencarian."
+                                Object.values(filter).some(Boolean)
+                                    ? "Tidak ada aktivitas yang cocok dengan pencarian atau tanggal ini."
                                     : "Belum ada log aktivitas tercatat."
                             }
                         />

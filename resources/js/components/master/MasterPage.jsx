@@ -1,4 +1,4 @@
-import React, { useEffect, useRef, useState } from "react";
+import React, { useState } from "react";
 import { router } from "@inertiajs/react";
 import {
     FileSpreadsheet,
@@ -9,6 +9,7 @@ import {
     Trash2,
 } from "lucide-react";
 import {
+    AppSelect,
     Badge,
     Button,
     Card,
@@ -35,6 +36,7 @@ import { Workspace } from "@/components/layout/Workspace";
 import { Empty } from "@/components/shared/Empty";
 import { Pagination } from "@/components/shared/Pagination";
 import { SearchBox } from "@/components/shared/SearchBox";
+import { useListFilters, withFilters } from "@/hooks/use-list-filters";
 import { fmtNumber, rows } from "@/lib/format";
 import { BarangDialog } from "./BarangDialog";
 import { config } from "./config";
@@ -49,34 +51,15 @@ export function MasterPage({
 }) {
     const cfg = config[kind];
     const FormDialog = kind === "barang" ? BarangDialog : MasterDialog;
-    const [search, setSearch] = useState(filters?.search ?? "");
+    const [filter, setFilter] = useListFilters(cfg.endpoint, {
+        search: filters?.search ?? "",
+        status: filters?.status ?? "",
+    });
     const [edit, setEdit] = useState(null);
     const [open, setOpen] = useState(false);
     const [deleting, setDeleting] = useState(null);
     const [barcodeItem, setBarcodeItem] = useState(null);
     const records = rows(data);
-    const isMounted = useRef(false);
-
-    useEffect(() => {
-        if (!isMounted.current) {
-            isMounted.current = true;
-            return;
-        }
-
-        const timer = setTimeout(() => {
-            router.get(
-                cfg.endpoint,
-                search ? { search: search.trim() } : {},
-                {
-                    preserveState: true,
-                    preserveScroll: true,
-                    replace: true,
-                }
-            );
-        }, 300);
-
-        return () => clearTimeout(timer);
-    }, [search]);
 
     const remove = () => {
         if (!deleting) return;
@@ -96,7 +79,7 @@ export function MasterPage({
                 <div className="flex items-center gap-2">
                     {kind === "barang" && canManage && (
                         <Button asChild variant="outline" size="sm">
-                            <a href="/admin/barang/export" download>
+                            <a href={withFilters("/admin/barang/export", filter)} download>
                                 <FileSpreadsheet className="size-4 mr-1.5" />
                                 Ekspor Excel
                             </a>
@@ -134,11 +117,26 @@ export function MasterPage({
                             terdaftar
                         </p>
                     </div>
-                    <SearchBox
-                        value={search}
-                        onChange={setSearch}
-                        placeholder={`Cari ${kind}...`}
-                    />
+                    <div className="flex flex-wrap items-center gap-2">
+                        <div className="w-full sm:w-40">
+                            <AppSelect
+                                value={filter.status || "semua"}
+                                onValueChange={(status) =>
+                                    setFilter({ status: status === "semua" ? "" : status })
+                                }
+                                options={[
+                                    { value: "semua", label: "Semua Status" },
+                                    { value: "aktif", label: "Aktif" },
+                                    { value: "nonaktif", label: "Nonaktif" },
+                                ]}
+                            />
+                        </div>
+                        <SearchBox
+                            value={filter.search}
+                            onChange={(search) => setFilter({ search })}
+                            placeholder={cfg.searchPlaceholder}
+                        />
+                    </div>
                 </div>
 
                 {/* Table Content */}
@@ -181,6 +179,15 @@ export function MasterPage({
                                                             </span>
                                                         )}
                                                     </div>
+                                                ) : key === "kode_barang" ? (
+                                                    <>
+                                                        {item.kode_barang}
+                                                        {item.part_number && (
+                                                            <p className="text-xs font-normal text-muted-foreground">
+                                                                PN: {item.part_number}
+                                                            </p>
+                                                        )}
+                                                    </>
                                                 ) : key === "min_stok" ? (
                                                     <span className="font-mono text-xs text-muted-foreground">{item.min_stok ?? 0}</span>
                                                 ) : (
@@ -254,20 +261,24 @@ export function MasterPage({
                                                                 Ubah data
                                                             </span>
                                                         </DropdownMenuItem>
-                                                        <DropdownMenuSeparator />
-                                                        <DropdownMenuItem
-                                                            onClick={() =>
-                                                                setDeleting(
-                                                                    item,
-                                                                )
-                                                            }
-                                                            className="cursor-pointer text-destructive focus:bg-destructive/10 focus:text-destructive"
-                                                        >
-                                                            <Trash2 className="mr-2 size-4" />
-                                                            <span>
-                                                                Nonaktifkan
-                                                            </span>
-                                                        </DropdownMenuItem>
+                                                        {item.aktif && (
+                                                            <>
+                                                                <DropdownMenuSeparator />
+                                                                <DropdownMenuItem
+                                                                    onClick={() =>
+                                                                        setDeleting(
+                                                                            item,
+                                                                        )
+                                                                    }
+                                                                    className="cursor-pointer text-destructive focus:bg-destructive/10 focus:text-destructive"
+                                                                >
+                                                                    <Trash2 className="mr-2 size-4" />
+                                                                    <span>
+                                                                        Nonaktifkan
+                                                                    </span>
+                                                                </DropdownMenuItem>
+                                                            </>
+                                                        )}
                                                     </DropdownMenuContent>
                                                 </DropdownMenu>
                                             </div>
@@ -280,8 +291,8 @@ export function MasterPage({
                     ) : (
                         <Empty
                             label={
-                                search
-                                    ? "Tidak ada hasil pencarian yang cocok."
+                                Object.values(filter).some(Boolean)
+                                    ? "Tidak ada data yang cocok dengan pencarian atau status ini."
                                     : "Belum ada data master. Klik tombol tambah untuk memulai."
                             }
                         />

@@ -18,13 +18,14 @@ class TeknisiController extends Controller
     public function index(Request $request): Response
     {
         $query = Teknisi::query();
-        if ($search = $request->string('search')->trim()->toString()) {
+        $filters = $this->filters($request);
+        if ($search = $filters['search']) {
             $query->where(fn ($q) => $q->where('nama', 'like', "%$search%")
                 ->orWhere('keahlian', 'like', "%$search%")
                 ->orWhere('kontak', 'like', "%$search%"));
         }
 
-        return Inertia::render('Teknisi/Index', ['teknisi' => $query->orderBy('nama')->paginate(15)->withQueryString(), 'filters' => ['search' => $search ?? ''], 'canManage' => (bool) $request->user()?->canManageInventory()]);
+        return Inertia::render('Teknisi/Index', ['teknisi' => $query->filterStatus($filters['status'])->orderBy('nama')->paginate(15)->withQueryString(), 'filters' => $filters, 'canManage' => (bool) $request->user()?->canManageInventory()]);
     }
 
     public function store(Request $request): JsonResponse|RedirectResponse
@@ -55,10 +56,7 @@ class TeknisiController extends Controller
             'kontak' => ['nullable', 'string', 'max:100'],
             'aktif' => ['sometimes', 'boolean'],
         ]);
-        DB::transaction(function () use ($teknisi, $data, $id) {
-            $teknisi->update($data);
-            $this->inventory->audit($id, 'teknisi.updated', $teknisi, $data);
-        });
+        $this->inventory->updateAudited($id, 'teknisi.updated', $teknisi, $data);
 
         return $this->respond($request, $teknisi->refresh(), 200, 'Data personel teknisi '.$teknisi->nama.' berhasil diperbarui.');
     }

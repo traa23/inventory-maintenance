@@ -60,7 +60,7 @@ class InventoryPresenter
     public function penukaranRow(TransaksiPenukaran $trx): array
     {
         return [
-            ...$trx->only('id', 'nomor_transaksi', 'nama_pekerja_lapangan', 'status_awal', 'is_reversed', 'created_at'),
+            ...$trx->only('id', 'nomor_transaksi', 'nama_pekerja_lapangan', 'status_awal', 'is_reversed', 'diterima_at', 'created_at'),
             'barang' => $this->barangName($trx->masterBarang),
             'barang_pengganti' => $this->barangName($trx->barangPengganti),
             'pic' => $trx->picLapangan?->only('id', 'nama', 'departemen'),

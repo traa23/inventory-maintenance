@@ -111,7 +111,7 @@ Sistem menerapkan **7 Lapis Pengamanan Ketat** (*Defense-in-Depth*):
   - `user_id`: ID pengguna pelaksana.
   - `aksi`: Jenis mutasi (`barang.created`, `penukaran.created`, `penukaran.reversed`, `wo.completed`, `stock.adjusted`, `user.activated`, dll).
   - `subject_type` & `subject_id`: Entitas target yang dimutasi.
-  - `perubahan`: Payload JSON snapshot perubahan data sebelum dan sesudah.
+  - `perubahan`: Payload JSON. Untuk perubahan data hanya memuat isian yang berubah, dengan nilai `lama` dan `baru`. Kata sandi tidak pernah dicatat.
   - `created_at`: Waktu kejadian.
 
 ---
@@ -170,9 +170,9 @@ $$\text{Status Stok} = \begin{cases} \mathbf{KRITIS}, & \text{jika } \text{stok\
    - JIKA $\text{status\_awal} == \text{'repair'}$: $\text{stok\_repair}(\text{Barang Rusak}) = \text{stok\_repair} + \text{jumlah}$
    - JIKA $\text{status\_awal} == \text{'scrap'}$: $\text{stok\_scrap}(\text{Barang Rusak}) = \text{stok\_scrap} + \text{jumlah}$
 4. **Penerbitan Nomor Transaksi:**
-   - Format: `TRX-[ULID]` (contoh: `TRX-01M5V6A560KJSD0V809KSAAANR`).
+   - Format: `TRX-[TahunBulan]-[Urutan]` (contoh: `TRX-202612-0001`), urutan mulai dari 1 setiap bulan. Nomor lama berformat ULID tetap berlaku.
 5. **Otomatisasi Work Order (Jika Status Awal = 'repair'):**
-   - Otomatis membuat tiket WO baru dengan nomor `WO-[ULID]`, status `'open'`, menyalin rincian kerusakan, dan menugaskan teknisi.
+   - Otomatis membuat tiket WO baru dengan nomor `WO-[TahunBulan]-[Urutan]` (contoh: `WO-202612-0001`), status `'open'`, menyalin rincian kerusakan, dan menugaskan teknisi.
 
 ---
 
@@ -254,7 +254,7 @@ Seluruh 12 fitur berikut adalah fitur yang benar-benar aktif di sistem saat ini:
    - Edit teknisi (`PUT /admin/teknisi/{id}`).
    - Nonaktifkan teknisi (`DELETE /admin/teknisi/{id}` &rarr; `aktif = false`).
 5. **Transaksi Penukaran Barang (`/admin/penukaran`):**
-   - Tabel riwayat penukaran, pencarian nomor TRX atau nama barang, pagination 25 baris.
+   - Tabel riwayat penukaran, pencarian nomor TRX atau nama barang, filter rentang tanggal diterima, pagination 15 baris.
    - Halaman form penukaran baru (`/admin/penukaran/create`).
    - Validasi stok live & kompresi foto before.
    - Halaman detail penukaran (`/admin/penukaran/{id}`).

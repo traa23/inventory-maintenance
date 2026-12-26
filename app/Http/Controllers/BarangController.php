@@ -20,17 +20,11 @@ class BarangController extends Controller
 
     public function index(Request $request): Response
     {
-        $query = MasterBarang::query();
-        if ($search = $request->string('search')->trim()->toString()) {
-            $query->where(fn ($q) => $q->where('kode_barang', 'like', "%$search%")
-                ->orWhere('nama_barang', 'like', "%$search%")
-                ->orWhere('kategori', 'like', "%$search%")
-                ->orWhere('spesifikasi', 'like', "%$search%"));
-        }
+        $filters = $this->filters($request);
 
         return Inertia::render('Barang/Index', [
-            'barang' => $query->orderBy('kode_barang', 'asc')->paginate(15)->withQueryString()->through(fn ($item) => $this->presenter->barang($item)),
-            'filters' => ['search' => $search ?? ''], 'canManage' => (bool) $request->user()?->canManageInventory(),
+            'barang' => MasterBarang::filter($filters)->orderBy('kode_barang', 'asc')->paginate(15)->withQueryString()->through(fn ($item) => $this->presenter->barang($item)),
+            'filters' => $filters, 'canManage' => (bool) $request->user()?->canManageInventory(),
         ]);
     }
 
@@ -76,10 +70,7 @@ class BarangController extends Controller
         ], [
             'stok_ready.prohibited' => 'Stok tidak dapat diubah dari form ini. Gunakan menu Penyesuaian Stok agar perubahannya tercatat.',
         ]);
-        DB::transaction(function () use ($barang, $data, $id) {
-            $barang->update($data);
-            $this->inventory->audit($id, 'barang.updated', $barang, $data);
-        });
+        $this->inventory->updateAudited($id, 'barang.updated', $barang, $data);
 
         return $this->respond($request, $barang->refresh(), 200, 'Data peralatan '.$barang->nama_barang.' berhasil diperbarui.');
     }
@@ -101,7 +92,7 @@ class BarangController extends Controller
         $this->userId($request);
         $filename = 'rekap-master-barang-'.date('Ymd-His').'.csv';
 
-        $query = MasterBarang::orderBy('kode_barang', 'asc');
+        $query = MasterBarang::filter($this->filters($request))->orderBy('kode_barang', 'asc');
 
         return response()->streamDownload(function () use ($query) {
             $handle = fopen('php://output', 'w');

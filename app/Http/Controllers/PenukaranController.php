@@ -26,25 +26,12 @@ class PenukaranController extends Controller
 
     public function index(Request $request): Response
     {
-        $query = TransaksiPenukaran::with(InventoryPresenter::PENUKARAN_ROW_RELATIONS);
-        if ($search = $request->string('search')->trim()->toString()) {
-            $query->where(fn ($q) => $q->where('nomor_transaksi', 'like', "%$search%")
-                ->orWhere('nama_pekerja_lapangan', 'like', "%$search%")
-                ->orWhere('nomor_dokumen_pb', 'like', "%$search%")
-                ->orWhereDate('created_at', 'like', "%$search%")
-                ->orWhereDate('diterima_at', 'like', "%$search%")
-                ->orWhereHas('picLapangan', fn ($p) => $p->where('nama', 'like', "%$search%")
-                    ->orWhere('departemen', 'like', "%$search%")
-                    ->orWhere('nomor_identitas', 'like', "%$search%"))
-                ->orWhereHas('masterBarang', fn ($b) => $b->where('nama_barang', 'like', "%$search%")
-                    ->orWhere('kode_barang', 'like', "%$search%"))
-                ->orWhereHas('barangPengganti', fn ($b) => $b->where('nama_barang', 'like', "%$search%")
-                    ->orWhere('kode_barang', 'like', "%$search%")));
-        }
+        $filters = $this->filters($request);
+        $query = TransaksiPenukaran::with(InventoryPresenter::PENUKARAN_ROW_RELATIONS)->filter($filters);
 
         return Inertia::render('Penukaran/Index', [
             'penukaran' => $query->latest('id')->paginate(15)->withQueryString()->through(fn ($trx) => $this->presenter->penukaranRow($trx)),
-            'filters' => ['search' => $search ?? ''], 'canManage' => (bool) $request->user()?->aktif,
+            'filters' => $filters, 'canManage' => (bool) $request->user()?->aktif,
         ]);
     }
 
@@ -142,22 +129,8 @@ class PenukaranController extends Controller
         $filename = 'rekap-penukaran-'.date('Ymd-His').'.csv';
 
         $query = TransaksiPenukaran::with(['masterBarang', 'barangPengganti', 'picLapangan', 'dibuatOleh'])
+            ->filter($this->filters($request))
             ->orderByDesc('id');
-
-        if ($search = $request->query('search')) {
-            $query->where(function ($q) use ($search) {
-                $q->where('nomor_transaksi', 'like', "%{$search}%")
-                    ->orWhere('nama_pekerja_lapangan', 'like', "%{$search}%")
-                    ->orWhereHas('masterBarang', fn ($b) => $b->where('nama_barang', 'like', "%{$search}%")->orWhere('kode_barang', 'like', "%{$search}%"));
-            });
-        }
-
-        if ($start = $request->query('start_date')) {
-            $query->whereDate('diterima_at', '>=', $start);
-        }
-        if ($end = $request->query('end_date')) {
-            $query->whereDate('diterima_at', '<=', $end);
-        }
 
         return response()->streamDownload(function () use ($query) {
             $handle = fopen('php://output', 'w');
