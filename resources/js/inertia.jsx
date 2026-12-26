@@ -1,5 +1,7 @@
 import { createInertiaApp } from "@inertiajs/react";
 import { createRoot } from "react-dom/client";
+import { ConfirmDialog } from "@/components/ConfirmDialog";
+import { Notifications } from "@/components/Notifications";
 
 createInertiaApp({
     resolve: (name) => {
@@ -13,6 +15,12 @@ createInertiaApp({
         return page;
     },
     setup({ el, App, props }) {
-        createRoot(el).render(<App {...props} />);
+        createRoot(el).render(
+            <>
+                <App {...props} />
+                <Notifications initialFlash={props.initialPage.props.flash} />
+                <ConfirmDialog />
+            </>,
+        );
     },
 });

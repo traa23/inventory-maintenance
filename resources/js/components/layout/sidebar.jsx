@@ -143,7 +143,7 @@ export function AppSidebar(props) {
                                     <img
                                         src="/images/logo.png"
                                         alt="PT Besmindo Materi Sewatama"
-                                        className="h-7 w-auto max-w-[150px] object-contain"
+                                        className="h-7 w-auto max-w-[150px] object-contain dark:rounded dark:bg-white dark:px-1.5 dark:py-0.5"
                                     />
                                     <span className="text-[10px] text-muted-foreground mt-0.5 truncate">
                                         Inventory & Maintenance

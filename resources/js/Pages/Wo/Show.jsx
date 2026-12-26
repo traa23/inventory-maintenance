@@ -12,6 +12,7 @@ import {
     Field,
     Textarea,
 } from "@/components/ui";
+import { confirmAction } from "@/components/ConfirmDialog";
 import { photoError, PhotoPicker } from "@/components/PhotoPicker";
 import { fmtDate, Status, urls, Workspace } from "@/components/Workspace";
 
@@ -59,8 +60,15 @@ export default function WoShow({ workOrder, teknisi = [], canManage = true }) {
         });
     };
 
-    const deletePhoto = (photo, index) => {
-        if (confirm(`Hapus foto hasil akhir ${index + 1}? Foto yang dihapus tidak dapat dikembalikan.`)) {
+    const deletePhoto = async (photo, index) => {
+        const confirmed = await confirmAction({
+            title: `Hapus foto ${index + 1}?`,
+            description: "Foto yang dihapus tidak dapat dikembalikan.",
+            confirmLabel: "Hapus",
+            destructive: true,
+        });
+
+        if (confirmed) {
             router.delete(`${urls.wo}/${wo.id}/foto-after/${photo.name}`, {
                 preserveScroll: true,
                 preserveState: true,

@@ -125,7 +125,7 @@ export default function PenukaranIndex({
                                             </Link>
                                             {item.is_reversed && (
                                                 <div className="mt-0.5">
-                                                    <span className="inline-block px-1.5 py-0.2 rounded text-[10px] font-bold bg-rose-500/10 text-rose-600 border border-rose-500/20">
+                                                    <span className="inline-block px-1.5 py-0.2 rounded text-[10px] font-bold bg-rose-500/10 text-rose-600 dark:text-rose-400 border border-rose-500/20">
                                                         DIBATALKAN
                                                     </span>
                                                 </div>

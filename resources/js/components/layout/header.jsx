@@ -1,6 +1,7 @@
 import React from "react";
 import { Link, router, usePage } from "@inertiajs/react";
 import { ChevronDown, LogOut, Search, Shield, User } from "lucide-react";
+import { AnimatedThemeToggler } from "@/components/ui/animated-theme-toggler";
 import { Avatar, AvatarFallback } from "@/components/ui/avatar";
 import { Button } from "@/components/ui/button";
 import { Separator } from "@/components/ui/separator";
@@ -96,6 +97,11 @@ export function Header({ breadcrumbs = [], autoReload = true }) {
                         <span>Mode Input</span>
                     </div>
                 )}
+
+                <AnimatedThemeToggler
+                    title="Ganti mode gelap / terang"
+                    className="inline-flex size-9 items-center justify-center rounded-lg text-muted-foreground transition-colors hover:bg-muted hover:text-foreground focus-visible:outline-2 focus-visible:outline-ring [&_svg]:size-[18px]"
+                />
 
                 <DropdownMenu>
                     <DropdownMenuTrigger asChild>

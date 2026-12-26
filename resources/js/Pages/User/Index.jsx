@@ -26,6 +26,7 @@ import {
     TableHeader,
     TableRow,
 } from "@/components/ui";
+import { confirmAction } from "@/components/ConfirmDialog";
 import { Empty, Pagination, rows, SearchBox, Workspace } from "@/components/Workspace";
 
 export default function UserIndex({ users = [], filters = {}, canManage = true, auth = {} }) {
@@ -100,9 +101,18 @@ export default function UserIndex({ users = [], filters = {}, canManage = true, 
         });
     };
 
-    const handleToggleActive = (user) => {
-        if (confirm(`Apakah Anda yakin ingin ${user.aktif ? "menonaktifkan" : "mengaktifkan"} akun ${user.name}?`)) {
-            router.delete(`/admin/users/${user.id}`);
+    const handleToggleActive = async (user) => {
+        const confirmed = await confirmAction({
+            title: user.aktif ? "Nonaktifkan akun ini?" : "Aktifkan akun ini?",
+            description: user.aktif
+                ? `${user.name} akan langsung dikeluarkan dan tidak bisa masuk sampai diaktifkan lagi.`
+                : `${user.name} akan bisa masuk ke sistem lagi.`,
+            confirmLabel: user.aktif ? "Nonaktifkan" : "Aktifkan",
+            destructive: Boolean(user.aktif),
+        });
+
+        if (confirmed) {
+            router.delete(`/admin/users/${user.id}`, { preserveScroll: true });
         }
     };
 

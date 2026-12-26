@@ -1,6 +1,5 @@
 import React from "react";
-import { Head, usePage, usePoll } from "@inertiajs/react";
-import { CheckCircle2, AlertCircle } from "lucide-react";
+import { Head, usePoll } from "@inertiajs/react";
 import { SidebarProvider, SidebarInset } from "@/components/ui/sidebar";
 import { AppSidebar } from "./sidebar";
 import { Header } from "./header";
@@ -30,8 +29,6 @@ export function AppLayout({
     reloadInterval = 4000,
     children,
 }) {
-    const { flash = {} } = usePage().props;
-
     return (
         <SidebarProvider defaultOpen={true}>
             <Head title={`${title} · Besmindo Inventory`} />
@@ -65,27 +62,6 @@ export function AppLayout({
                             </div>
                         )}
                     </div>
-
-                    {/* Flash Notifications */}
-                    {flash.success && (
-                        <div
-                            role="status"
-                            className="flex items-center gap-3 rounded-lg border border-emerald-500/20 bg-emerald-500/10 p-3.5 text-sm font-medium text-emerald-800 dark:text-emerald-300"
-                        >
-                            <CheckCircle2 className="size-4 text-emerald-600 dark:text-emerald-400 shrink-0" />
-                            <span>{flash.success}</span>
-                        </div>
-                    )}
-
-                    {flash.error && (
-                        <div
-                            role="alert"
-                            className="flex items-center gap-3 rounded-lg border border-destructive/20 bg-destructive/10 p-3.5 text-sm font-medium text-destructive"
-                        >
-                            <AlertCircle className="size-4 shrink-0" />
-                            <span>{flash.error}</span>
-                        </div>
-                    )}
 
                     {/* Page Body */}
                     <div className="space-y-6">{children}</div>

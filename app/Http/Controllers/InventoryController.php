@@ -423,7 +423,7 @@ class InventoryController extends Controller
 
         if ($this->wantsInertia($request)) {
             return redirect()->route('wo.show', $workOrder)
-                ->with('success', 'Dokumentasi foto fisik hasil perbaikan berhasil diperbarui.');
+                ->with('success', 'Foto hasil perbaikan berhasil disimpan.');
         }
 
         return response()->json($workOrder->refresh());
@@ -708,7 +708,7 @@ class InventoryController extends Controller
         $user = User::create($data);
         $this->inventory->audit($adminId, 'user.created', $user, ['name' => $user->name, 'email' => $user->email, 'role' => $user->role]);
 
-        return $this->respond($request, $user, 201);
+        return $this->respond($request, $user, 201, 'Akun pengguna '.$user->name.' berhasil ditambahkan.');
     }
 
     public function updateUser(Request $request, User $user): JsonResponse|RedirectResponse
@@ -737,7 +737,7 @@ class InventoryController extends Controller
         $user->update($data);
         $this->inventory->audit($adminId, 'user.updated', $user, ['updated_fields' => array_keys($data)]);
 
-        return $this->respond($request, $user->refresh());
+        return $this->respond($request, $user->refresh(), 200, 'Akun pengguna '.$user->name.' berhasil diperbarui.');
     }
 
     public function deleteUser(Request $request, User $user): JsonResponse|RedirectResponse
@@ -751,7 +751,7 @@ class InventoryController extends Controller
         $user->update(['aktif' => ! $user->aktif]);
         $this->inventory->audit($adminId, $user->aktif ? 'user.activated' : 'user.deactivated', $user);
 
-        return $this->respond($request, $user->refresh(), 200, 'Status operasional akun pengguna '.$user->name.' berhasil diperbarui.');
+        return $this->respond($request, $user->refresh(), 200, 'Akun pengguna '.$user->name.' berhasil '.($user->aktif ? 'diaktifkan.' : 'dinonaktifkan.'));
     }
 
     public function storeStockAdjustment(Request $request): JsonResponse|RedirectResponse

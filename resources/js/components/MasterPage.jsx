@@ -1,6 +1,7 @@
 import React, { useEffect, useState, useRef } from "react";
 import { Link, router, useForm, usePage } from "@inertiajs/react";
 import { QRCodeSVG } from "qrcode.react";
+import { notify } from "@/components/Notifications";
 import {
     Boxes,
     FileSpreadsheet,
@@ -141,7 +142,10 @@ function printLabel(item) {
     const win = window.open("", "", "width=500,height=400");
     if (!qr || !win) {
         win?.close();
-        alert("Jendela cetak diblokir browser. Izinkan pop-up untuk situs ini, lalu coba lagi.");
+        notify(
+            "error",
+            "Jendela cetak diblokir browser. Izinkan pop-up untuk situs ini, lalu coba lagi.",
+        );
         return;
     }
 
@@ -670,7 +674,7 @@ export default function MasterPage({
                                                     <div className="flex items-center gap-1.5">
                                                         <span className="font-bold">{fmtNumber(item[key])}</span>
                                                         {kind === "barang" && item.stok_ready <= (item.min_stok || 0) && (
-                                                            <span className="text-[10px] font-bold px-1.5 py-0.2 rounded bg-rose-500/10 text-rose-600 border border-rose-500/20">
+                                                            <span className="text-[10px] font-bold px-1.5 py-0.2 rounded bg-rose-500/10 text-rose-600 dark:text-rose-400 border border-rose-500/20">
                                                                 Kritis
                                                             </span>
                                                         )}

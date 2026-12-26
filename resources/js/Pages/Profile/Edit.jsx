@@ -1,4 +1,4 @@
-import React, { useState } from "react";
+import React from "react";
 import { useForm } from "@inertiajs/react";
 import { KeyRound, Shield, User } from "lucide-react";
 import {
@@ -15,9 +15,6 @@ import {
 import { Workspace } from "@/components/Workspace";
 
 export default function ProfileEdit({ user = {} }) {
-    const [profileSuccess, setProfileSuccess] = useState(false);
-    const [passwordSuccess, setPasswordSuccess] = useState(false);
-
     const profileForm = useForm({
         name: user.name || "",
         email: user.email || "",
@@ -32,48 +29,30 @@ export default function ProfileEdit({ user = {} }) {
 
     const handleProfileSubmit = (e) => {
         e.preventDefault();
-        setProfileSuccess(false);
         profileForm.put("/admin/profile", {
             preserveScroll: true,
-            onSuccess: () => {
-                setProfileSuccess(true);
-                setTimeout(() => setProfileSuccess(false), 4000);
-            },
         });
 
         if (passwordForm.data.current_password && passwordForm.data.password) {
             passwordForm.put("/admin/profile/password", {
                 preserveScroll: true,
-                onSuccess: () => {
-                    setPasswordSuccess(true);
-                    passwordForm.reset();
-                    setTimeout(() => setPasswordSuccess(false), 4000);
-                },
+                onSuccess: () => passwordForm.reset(),
             });
         }
     };
 
     const handlePasswordSubmit = (e) => {
         e.preventDefault();
-        setPasswordSuccess(false);
 
         if (profileForm.isDirty) {
             profileForm.put("/admin/profile", {
                 preserveScroll: true,
-                onSuccess: () => {
-                    setProfileSuccess(true);
-                    setTimeout(() => setProfileSuccess(false), 4000);
-                },
             });
         }
 
         passwordForm.put("/admin/profile/password", {
             preserveScroll: true,
-            onSuccess: () => {
-                setPasswordSuccess(true);
-                passwordForm.reset();
-                setTimeout(() => setPasswordSuccess(false), 4000);
-            },
+            onSuccess: () => passwordForm.reset(),
         });
     };
 
@@ -104,12 +83,6 @@ export default function ProfileEdit({ user = {} }) {
 
                     <form onSubmit={handleProfileSubmit}>
                         <CardContent className="space-y-4">
-                            {profileSuccess && (
-                                <div className="rounded-md border border-border bg-muted/40 p-3 text-xs text-foreground font-medium">
-                                    ✓ Data profil berhasil diperbarui.
-                                </div>
-                            )}
-
                             <Field label="Nama Lengkap" error={profileForm.errors.name} required>
                                 <Input
                                     value={profileForm.data.name}
@@ -169,12 +142,6 @@ export default function ProfileEdit({ user = {} }) {
 
                     <form onSubmit={handlePasswordSubmit}>
                         <CardContent className="space-y-4">
-                            {passwordSuccess && (
-                                <div className="rounded-md border border-border bg-muted/40 p-3 text-xs text-foreground font-medium">
-                                    ✓ Kata sandi Anda berhasil diubah.
-                                </div>
-                            )}
-
                             <Field label="Kata Sandi Saat Ini" error={passwordForm.errors.current_password} required>
                                 <Input
                                     type="password"
