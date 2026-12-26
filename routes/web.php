@@ -15,6 +15,7 @@ use App\Http\Controllers\TeknisiController;
 use App\Http\Controllers\UserController;
 use App\Http\Controllers\WorkOrderController;
 use App\Http\Middleware\HandleInertiaRequests;
+use App\Http\Middleware\RunDailyBackup;
 use Illuminate\Support\Facades\Route;
 
 Route::redirect('/', '/login');
@@ -25,7 +26,7 @@ Route::middleware(HandleInertiaRequests::class)->group(function (): void {
         Route::post('/login', [AuthenticatedSessionController::class, 'store'])->name('login.store');
     });
 
-    Route::middleware(['auth', 'active'])->group(function (): void {
+    Route::middleware(['auth', 'active', RunDailyBackup::class])->group(function (): void {
         Route::post('/logout', [AuthenticatedSessionController::class, 'destroy'])->name('logout');
 
         Route::get('/admin', [DashboardController::class, 'index'])->name('dashboard');
@@ -55,7 +56,9 @@ Route::middleware(HandleInertiaRequests::class)->group(function (): void {
             Route::get('/admin/audit', [AuditController::class, 'index'])->name('audit.index');
 
             Route::get('/admin/backup/download', [BackupController::class, 'download'])->name('backup.download');
+            Route::get('/admin/backup/files/{file}', [BackupController::class, 'file'])->name('backup.file');
             Route::get('/admin/backup', [BackupController::class, 'index'])->name('backup.index');
+            Route::post('/admin/backup', [BackupController::class, 'store'])->name('backup.store');
 
             Route::get('/admin/users', [UserController::class, 'index'])->name('users.index');
             Route::post('/admin/users', [UserController::class, 'store'])->name('users.store');
@@ -84,6 +87,8 @@ Route::middleware(HandleInertiaRequests::class)->group(function (): void {
         Route::put('/admin/teknisi/{teknisi}', [TeknisiController::class, 'update'])->name('teknisi.update')->middleware('can:manage-inventory');
         Route::delete('/admin/teknisi/{teknisi}', [TeknisiController::class, 'destroy'])->name('teknisi.delete')->middleware('can:manage-inventory');
         Route::post('/admin/penukaran', [PenukaranController::class, 'store'])->name('penukaran.store');
+        Route::put('/admin/wo/{workOrder}', [WorkOrderController::class, 'update'])->name('wo.update')->middleware('can:manage-inventory');
+        Route::post('/admin/wo/{workOrder}/start', [WorkOrderController::class, 'start'])->name('wo.start');
         Route::post('/admin/wo/{workOrder}/handover', [WorkOrderController::class, 'complete'])->name('wo.handover');
         Route::post('/admin/wo/{workOrder}/foto-after', [WorkOrderController::class, 'storePhotos'])->name('wo.foto_after.update');
         Route::delete('/admin/wo/{workOrder}/foto-after/{photo}', [WorkOrderController::class, 'destroyPhoto'])->name('wo.foto_after.delete');

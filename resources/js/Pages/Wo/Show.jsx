@@ -1,6 +1,6 @@
-import React from "react";
+import React, { useState } from "react";
 import { Link, router, useForm } from "@inertiajs/react";
-import { ArrowLeft, ExternalLink, Printer, Trash2, Upload } from "lucide-react";
+import { ArrowLeft, ExternalLink, Play, Printer, Trash2, Upload, UserCog } from "lucide-react";
 import {
     AppSelect,
     Button,
@@ -16,7 +16,10 @@ import { confirmAction } from "@/components/shared/ConfirmDialog";
 import { photoError, PhotoPicker } from "@/components/shared/PhotoPicker";
 import { Workspace } from "@/components/layout/Workspace";
 import { Status } from "@/components/shared/Status";
-import { fmtDate } from "@/lib/format";
+import { AssignmentDialog } from "@/components/wo/AssignmentDialog";
+import { OverdueBadge, PriorityBadge } from "@/components/wo/WoBadges";
+import { useCanManageInventory } from "@/hooks/use-can-manage-inventory";
+import { fmtDate, fmtDay } from "@/lib/format";
 import { urls } from "@/lib/urls";
 
 const MAX_AFTER_PHOTOS = 3;
@@ -24,13 +27,16 @@ const MAX_AFTER_PHOTOS = 3;
 const Info = ({ label, value }) => (
     <div className="flex justify-between gap-4 border-b border-border py-2.5 text-sm">
         <dt className="text-muted-foreground">{label}</dt>
-        <dd className="text-right font-medium text-foreground">
+        <dd className="min-w-0 wrap-anywhere text-right font-medium text-foreground">
             {value || "—"}
         </dd>
     </div>
 );
 
-export default function WoShow({ workOrder, canManage = true }) {
+export default function WoShow({ workOrder, teknisi = [], canManage = true }) {
+    const canAssign = useCanManageInventory();
+    const [assignOpen, setAssignOpen] = useState(false);
+    const [starting, setStarting] = useState(false);
     const wo = workOrder || {},
         trx = wo.transaksi_penukaran || wo.penukaran,
         item = wo.master_barang || wo.barang,
@@ -79,6 +85,13 @@ export default function WoShow({ workOrder, canManage = true }) {
         }
     };
 
+    const startWork = () =>
+        router.post(`${urls.wo}/${wo.id}/start`, {}, {
+            preserveScroll: true,
+            onStart: () => setStarting(true),
+            onFinish: () => setStarting(false),
+        });
+
     const before = wo.foto_before_url || trx?.foto_before_url;
     const photos = wo.foto_after_photos || [];
     const remainingPhotos = MAX_AFTER_PHOTOS - photos.length;
@@ -106,6 +119,18 @@ export default function WoShow({ workOrder, canManage = true }) {
                     </Link>
                 </Button>
                 <div className="grid gap-2 sm:grid-flow-col sm:auto-cols-fr lg:auto-cols-auto">
+                    {wo.status === "open" && canManage && (
+                        <Button size="sm" onClick={startWork} disabled={starting}>
+                            <Play className="size-4" />
+                            Mulai Dikerjakan
+                        </Button>
+                    )}
+                    {!closed && canAssign && (
+                        <Button variant="outline" size="sm" onClick={() => setAssignOpen(true)}>
+                            <UserCog className="size-4" />
+                            Ubah Penugasan
+                        </Button>
+                    )}
                     <Button asChild variant="outline" size="sm">
                         <a
                             href={`${urls.wo}/${wo.id}/print`}
@@ -131,14 +156,17 @@ export default function WoShow({ workOrder, canManage = true }) {
                 </div>
             </div>
 
-            <div className="grid gap-6 xl:grid-cols-[1fr_380px]">
+            <div className="grid grid-cols-1 gap-6 xl:grid-cols-[minmax(0,1fr)_380px]">
                 <div className="space-y-6">
                     <Card className="border-border shadow-xs">
                         <CardHeader className="flex flex-row items-center justify-between pb-3">
                             <CardTitle className="text-base font-semibold">
                                 Informasi Pekerjaan
                             </CardTitle>
-                            <Status value={wo.status} />
+                            <div className="flex flex-wrap justify-end gap-1.5">
+                                <Status value={wo.status} />
+                                <OverdueBadge wo={wo} />
+                            </div>
                         </CardHeader>
                         <CardContent>
                             <dl>
@@ -164,6 +192,14 @@ export default function WoShow({ workOrder, canManage = true }) {
                                 <Info
                                     label="Teknisi Penanggung Jawab"
                                     value={wo.teknisi?.nama || wo.nama_teknisi}
+                                />
+                                <Info
+                                    label="Prioritas"
+                                    value={<PriorityBadge value={wo.prioritas} />}
+                                />
+                                <Info
+                                    label="Target Selesai"
+                                    value={wo.target_selesai_at && fmtDay(wo.target_selesai_at)}
                                 />
                                 <Info
                                     label="Waktu Dibuat"
@@ -474,6 +510,15 @@ export default function WoShow({ workOrder, canManage = true }) {
                     </Card>
                 </div>
             </div>
+
+            {!closed && canAssign && (
+                <AssignmentDialog
+                    wo={wo}
+                    teknisi={teknisi}
+                    open={assignOpen}
+                    onOpenChange={setAssignOpen}
+                />
+            )}
         </Workspace>
     );
 }

@@ -18,8 +18,9 @@ import { Empty } from "@/components/shared/Empty";
 import { Pagination } from "@/components/shared/Pagination";
 import { SearchBox } from "@/components/shared/SearchBox";
 import { Status } from "@/components/shared/Status";
+import { OverdueBadge, PriorityBadge } from "@/components/wo/WoBadges";
 import { useCanManageInventory } from "@/hooks/use-can-manage-inventory";
-import { fmtDate, fmtNumber, rows } from "@/lib/format";
+import { fmtDate, fmtDay, fmtNumber, rows } from "@/lib/format";
 import { urls } from "@/lib/urls";
 
 export default function WoIndex({ workOrders = [], filters = {} }) {
@@ -55,7 +56,7 @@ export default function WoIndex({ workOrders = [], filters = {} }) {
             description="Pantau penugasan perbaikan peralatan, progres teknisi, dan dokumentasi serah terima hasil."
             breadcrumbs={[{ label: "Operasional" }, { label: "Work Order" }]}
             actions={
-                <div className="flex items-center gap-2">
+                <div className="flex flex-wrap items-center gap-2">
                     {canExport && (
                         <Button asChild variant="outline" size="sm">
                             <a href={`/admin/wo/export${status !== 'all' ? `?status=${status}` : ''}`} download>
@@ -92,6 +93,7 @@ export default function WoIndex({ workOrders = [], filters = {} }) {
                                 onValueChange={setStatus}
                                 options={[
                                     { value: "all", label: "Semua Status" },
+                                    { value: "overdue", label: "Terlambat" },
                                     { value: "open", label: "Terbuka" },
                                     {
                                         value: "in_progress",
@@ -122,6 +124,7 @@ export default function WoIndex({ workOrders = [], filters = {} }) {
                                     <TableHead>
                                         Teknisi Penanggung Jawab
                                     </TableHead>
+                                    <TableHead>Prioritas / Target</TableHead>
                                     <TableHead>Status Pengerjaan</TableHead>
                                     <TableHead className="text-right">
                                         Dokumen & Aksi
@@ -163,7 +166,18 @@ export default function WoIndex({ workOrders = [], filters = {} }) {
                                                 "—"}
                                         </TableCell>
                                         <TableCell>
-                                            <Status value={item.status} />
+                                            <PriorityBadge value={item.prioritas} />
+                                            {item.target_selesai_at && (
+                                                <p className="mt-1 whitespace-nowrap text-xs text-muted-foreground">
+                                                    {fmtDay(item.target_selesai_at)}
+                                                </p>
+                                            )}
+                                        </TableCell>
+                                        <TableCell>
+                                            <div className="flex flex-wrap gap-1.5">
+                                                <Status value={item.status} />
+                                                <OverdueBadge wo={item} />
+                                            </div>
                                         </TableCell>
                                         <TableCell className="text-right">
                                             <div className="flex justify-end gap-1.5">

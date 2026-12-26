@@ -22,7 +22,7 @@ import {
 } from "@/components/ui";
 import { QrCamera } from "@/components/shared/QrCamera";
 import { Workspace } from "@/components/layout/Workspace";
-import { rows } from "@/lib/format";
+import { priorityOptions, rows, today } from "@/lib/format";
 import { urls } from "@/lib/urls";
 
 export default function PenukaranCreate({
@@ -39,6 +39,8 @@ export default function PenukaranCreate({
         status_awal: "repair",
         teknisi_id: "",
         uraian_kerusakan: "",
+        prioritas: "medium",
+        target_selesai: "",
     });
 
     const barangList = rows(barang).filter((item) => item.aktif !== false);
@@ -148,7 +150,7 @@ export default function PenukaranCreate({
         >
             <form
                 onSubmit={submit}
-                className="grid gap-6 xl:grid-cols-[1fr_340px]"
+                className="grid grid-cols-1 gap-6 xl:grid-cols-[minmax(0,1fr)_340px]"
             >
                 <div className="space-y-6">
                     {/* Section 1: Parties and items */}
@@ -162,7 +164,7 @@ export default function PenukaranCreate({
                                 yang dipertukarkan
                             </CardDescription>
                         </CardHeader>
-                        <CardContent className="grid gap-5 sm:grid-cols-2">
+                        <CardContent className="grid grid-cols-1 gap-5 sm:grid-cols-2">
                             <Field
                                 label="PIC Lapangan Penyerah"
                                 required
@@ -435,6 +437,26 @@ export default function PenukaranCreate({
                                         emptyMessage="Data teknisi tidak ditemukan."
                                     />
                                 </Field>
+                            )}
+                            {data.status_awal === "repair" && (
+                                <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
+                                    <Field label="Prioritas Perbaikan" error={errors.prioritas}>
+                                        <AppSelect
+                                            value={data.prioritas}
+                                            onValueChange={(v) => setData("prioritas", v)}
+                                            options={priorityOptions}
+                                        />
+                                    </Field>
+                                    <Field label="Target Selesai (Opsional)" error={errors.target_selesai}>
+                                        <Input
+                                            type="date"
+                                            aria-label="Target selesai"
+                                            min={today()}
+                                            value={data.target_selesai}
+                                            onChange={(e) => setData("target_selesai", e.target.value)}
+                                        />
+                                    </Field>
+                                </div>
                             )}
                             {data.status_awal === "scrap" && (
                                 <div className="flex items-center gap-2 rounded-lg border border-destructive/20 bg-destructive/10 p-3 text-xs text-destructive">

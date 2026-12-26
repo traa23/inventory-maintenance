@@ -9,6 +9,28 @@ export const fmtDate = (value) =>
           }).format(new Date(value))
         : "—";
 
+export const fmtDay = (value) =>
+    value
+        ? new Intl.DateTimeFormat("id-ID", { dateStyle: "medium" }).format(new Date(value))
+        : "—";
+
+/** Tanggal hari ini menurut jam perangkat, dalam format input tanggal. */
+export const today = () => new Date().toLocaleDateString("sv-SE");
+
+export const fmtSize = (bytes) =>
+    bytes < 1024 * 1024
+        ? `${fmtNumber(Math.ceil(bytes / 1024))} KB`
+        : `${fmtNumber((bytes / 1024 / 1024).toFixed(1))} MB`;
+
+export const priorityOptions = [
+    { value: "high", label: "Tinggi" },
+    { value: "medium", label: "Sedang" },
+    { value: "low", label: "Rendah" },
+];
+
+export const priorityLabel = (value) =>
+    (priorityOptions.find((option) => option.value === value) || priorityOptions[1]).label;
+
 export const fmtNumber = (value) =>
     new Intl.NumberFormat("id-ID").format(Number(value ?? 0));
 

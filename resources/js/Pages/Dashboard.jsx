@@ -27,6 +27,7 @@ import {
 import { Workspace } from "@/components/layout/Workspace";
 import { Empty } from "@/components/shared/Empty";
 import { Status } from "@/components/shared/Status";
+import { OverdueBadge } from "@/components/wo/WoBadges";
 import { fmtDate, fmtNumber, rows } from "@/lib/format";
 import { urls } from "@/lib/urls";
 
@@ -100,7 +101,7 @@ export default function Dashboard({
             </div>
 
             {/* Middle Grid */}
-            <div className="grid gap-6 md:grid-cols-1 lg:grid-cols-3">
+            <div className="grid grid-cols-1 gap-6 lg:grid-cols-3">
                 {/* Penukaran Terkini (2 cols) */}
                 <Card className="lg:col-span-2 border-border shadow-xs">
                     <CardHeader className="flex flex-row items-center justify-between pb-4">
@@ -189,7 +190,7 @@ export default function Dashboard({
                         <CardContent className="space-y-4">
                             <div className="grid grid-cols-2 gap-2.5">
                                 {[
-                                    ["Terbuka", stats.wo_open, "info"],
+                                    ["Terbuka", stats.wo_open_count, "info"],
                                     [
                                         "Dalam Proses",
                                         stats.wo_in_progress,
@@ -198,22 +199,28 @@ export default function Dashboard({
                                     ["Selesai", stats.wo_completed, "success"],
                                     ["Gagal", stats.wo_failed, "destructive"],
                                     ["Dibatalkan", stats.wo_cancelled, "outline"],
-                                ].map(([label, value, variant]) => (
-                                    <div
-                                        key={label}
-                                        className="rounded-lg border border-border bg-muted/30 p-3 space-y-1"
-                                    >
-                                        <Badge
-                                            variant={variant}
-                                            className="text-[10px] px-1.5 py-0"
+                                    ["Terlambat", stats.wo_overdue, "destructive", `${urls.wo}?status=overdue`],
+                                ].map(([label, value, variant, href]) => {
+                                    const Tile = href ? Link : "div";
+
+                                    return (
+                                        <Tile
+                                            key={label}
+                                            {...(href ? { href, title: "Lihat WO yang terlambat" } : {})}
+                                            className={`rounded-lg border border-border bg-muted/30 p-3 space-y-1 ${href ? "transition-colors hover:bg-muted" : ""}`}
                                         >
-                                            {label}
-                                        </Badge>
-                                        <p className="text-lg font-bold text-foreground">
-                                            {fmtNumber(value)}
-                                        </p>
-                                    </div>
-                                ))}
+                                            <Badge
+                                                variant={variant}
+                                                className="text-[10px] px-1.5 py-0"
+                                            >
+                                                {label}
+                                            </Badge>
+                                            <p className="text-lg font-bold text-foreground">
+                                                {fmtNumber(value)}
+                                            </p>
+                                        </Tile>
+                                    );
+                                })}
                             </div>
                             <Button
                                 asChild
@@ -341,10 +348,13 @@ export default function Dashboard({
                                             {wo.barang?.nama || "—"}
                                         </TableCell>
                                         <TableCell>
-                                            {wo.teknisi?.nama || "—"}
+                                            {wo.teknisi?.nama || wo.nama_teknisi || "—"}
                                         </TableCell>
                                         <TableCell>
-                                            <Status value={wo.status} />
+                                            <div className="flex flex-wrap gap-1.5">
+                                                <Status value={wo.status} />
+                                                <OverdueBadge wo={wo} />
+                                            </div>
                                         </TableCell>
                                         <TableCell className="text-muted-foreground text-xs">
                                             {fmtDate(wo.created_at)}

@@ -9,7 +9,7 @@ export function Workspace({
     children,
     breadcrumbs = [],
     autoReload = true,
-    reloadInterval = 4000,
+    reloadInterval = 30000,
 }) {
     // Generate breadcrumbs if not provided
     const crumbs =

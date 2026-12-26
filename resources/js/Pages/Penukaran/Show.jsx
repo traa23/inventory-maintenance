@@ -33,7 +33,7 @@ import { urls } from "@/lib/urls";
 const Line = ({ label, value }) => (
     <div className="flex justify-between gap-4 border-b border-border py-2.5 text-sm">
         <dt className="text-muted-foreground">{label}</dt>
-        <dd className="text-right font-medium text-foreground">
+        <dd className="min-w-0 wrap-anywhere text-right font-medium text-foreground">
             {value ?? "—"}
         </dd>
     </div>
@@ -138,7 +138,7 @@ export default function PenukaranShow({ penukaran }) {
                     </div>
                 )}
 
-                <div className="grid gap-6 lg:grid-cols-[1.4fr_1fr]">
+                <div className="grid grid-cols-1 gap-6 lg:grid-cols-[minmax(0,1.4fr)_minmax(0,1fr)]">
                 <div className="space-y-6">
                     <Card className="border-border shadow-xs">
                         <CardHeader className="pb-3">
@@ -200,7 +200,7 @@ export default function PenukaranShow({ penukaran }) {
                                 />
                                 <Line
                                     label="Teknisi Ditugaskan"
-                                    value={item.teknisi?.nama}
+                                    value={item.work_order?.nama_teknisi}
                                 />
                             </dl>
                             {item.work_order && (
@@ -209,13 +209,16 @@ export default function PenukaranShow({ penukaran }) {
                                         asChild
                                         variant="secondary"
                                         size="sm"
+                                        className="h-auto max-w-full whitespace-normal py-1.5 text-left"
                                     >
                                         <Link
                                             href={`${urls.wo}/${item.work_order.id}`}
                                         >
                                             <ClipboardCheck className="size-4 mr-1.5" />
-                                            Buka Work Order{" "}
-                                            {item.work_order.nomor_wo || ""}
+                                            <span className="min-w-0 wrap-anywhere">
+                                                Buka Work Order{" "}
+                                                {item.work_order.nomor_wo || ""}
+                                            </span>
                                         </Link>
                                     </Button>
                                 </div>

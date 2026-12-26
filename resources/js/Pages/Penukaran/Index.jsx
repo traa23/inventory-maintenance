@@ -53,7 +53,7 @@ export default function PenukaranIndex({
                 { label: "Penukaran Barang" },
             ]}
             actions={
-                <div className="flex items-center gap-2">
+                <div className="flex flex-wrap items-center gap-2">
                     {canExport && (
                         <Button asChild variant="outline" size="sm">
                             <a href="/admin/penukaran/export" download>

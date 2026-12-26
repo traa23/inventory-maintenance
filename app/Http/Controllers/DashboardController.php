@@ -17,7 +17,7 @@ class DashboardController extends Controller
     public function index(Request $request): Response
     {
         $stock = MasterBarang::query()->selectRaw('COALESCE(SUM(stok_ready), 0) ready, COALESCE(SUM(stok_repair), 0) repair, COALESCE(SUM(stok_scrap), 0) scrap')->first();
-        $woOpen = WorkOrder::whereIn('status', ['open', 'in_progress'])->count();
+        $woOpen = WorkOrder::whereIn('status', WorkOrder::ACTIVE_STATUSES)->count();
         $woCounts = WorkOrder::query()
             ->selectRaw('status, COUNT(*) as total')
             ->groupBy('status')
@@ -36,14 +36,15 @@ class DashboardController extends Controller
                 'repair' => (int) $stock->repair,
                 'scrap' => (int) $stock->scrap,
                 'wo_open' => $woOpen,
+                'wo_overdue' => WorkOrder::query()->overdue()->count(),
                 'wo_open_count' => (int) ($woCounts['open'] ?? 0),
                 'wo_in_progress' => (int) ($woCounts['in_progress'] ?? 0),
                 'wo_completed' => (int) ($woCounts['completed'] ?? 0),
                 'wo_failed' => (int) ($woCounts['failed'] ?? 0),
                 'wo_cancelled' => (int) ($woCounts['cancelled'] ?? 0),
             ],
-            'recentTransactions' => TransaksiPenukaran::latest()->limit(5)->get()->map(fn ($trx) => $this->presenter->penukaran($trx)),
-            'recentWorkOrders' => WorkOrder::latest()->limit(5)->get()->map(fn ($wo) => $this->presenter->wo($wo)),
+            'recentTransactions' => TransaksiPenukaran::with(InventoryPresenter::PENUKARAN_ROW_RELATIONS)->latest()->limit(5)->get()->map(fn ($trx) => $this->presenter->penukaranRow($trx)),
+            'recentWorkOrders' => WorkOrder::with(InventoryPresenter::WO_ROW_RELATIONS)->latest()->limit(5)->get()->map(fn ($wo) => $this->presenter->woRow($wo)),
             'alerts' => $lowStockItems,
             'lowStockCount' => MasterBarang::where('aktif', true)->whereColumn('stok_ready', '<=', 'min_stok')->count(),
             'canManage' => (bool) $request->user()?->aktif,

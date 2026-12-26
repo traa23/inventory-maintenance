@@ -12,6 +12,7 @@ use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Storage;
 use Illuminate\Validation\Rule;
+use Illuminate\Validation\ValidationException;
 use Inertia\Inertia;
 use Inertia\Response;
 use Symfony\Component\HttpFoundation\StreamedResponse;
@@ -23,13 +24,10 @@ class WorkOrderController extends Controller
     public function index(Request $request): Response
     {
         $data = $request->validate([
-            'status' => ['nullable', 'in:all,open,in_progress,completed,failed,cancelled'],
+            'status' => ['nullable', 'in:all,overdue,open,in_progress,completed,failed,cancelled'],
             'search' => ['nullable', 'string', 'max:255'],
         ]);
-        $query = WorkOrder::query();
-        if (! empty($data['status']) && $data['status'] !== 'all') {
-            $query->where('status', $data['status']);
-        }
+        $query = WorkOrder::with(InventoryPresenter::WO_ROW_RELATIONS)->filterStatus($data['status'] ?? null);
         if (! empty($data['search'])) {
             $search = $data['search'];
             $query->where(fn ($q) => $q->where('nomor_wo', 'like', '%'.$search.'%')
@@ -45,7 +43,7 @@ class WorkOrderController extends Controller
         }
 
         return Inertia::render('Wo/Index', [
-            'workOrders' => $query->latest('id')->paginate(15)->withQueryString()->through(fn ($wo) => $this->presenter->wo($wo)),
+            'workOrders' => $query->latest('id')->paginate(15)->withQueryString()->through(fn ($wo) => $this->presenter->woRow($wo)),
             'filters' => $data,
         ]);
     }
@@ -54,9 +52,38 @@ class WorkOrderController extends Controller
     {
         return Inertia::render('Wo/Show', [
             'workOrder' => $this->presenter->wo($workOrder),
-            'teknisi' => Teknisi::where('aktif', true)->orderBy('nama')->get(),
+            'teknisi' => Teknisi::where('aktif', true)->orderBy('nama')->get(['id', 'nama', 'keahlian']),
             'canManage' => (bool) $request->user()?->aktif,
         ]);
+    }
+
+    public function start(Request $request, WorkOrder $workOrder): JsonResponse|RedirectResponse
+    {
+        $wo = $this->inventory->startWork($workOrder, $this->userId($request));
+
+        return $this->respond($request, $wo, 200, "Work Order {$wo->nomor_wo} sekarang berstatus Dalam Proses.");
+    }
+
+    public function update(Request $request, WorkOrder $workOrder): JsonResponse|RedirectResponse
+    {
+        $id = $this->userId($request);
+        $targetChanged = $request->input('target_selesai') !== $workOrder->target_selesai_at?->toDateString();
+        $data = $request->validate([
+            'teknisi_id' => ['required', 'integer', 'exists:teknisis,id'],
+            'prioritas' => ['required', Rule::in(array_keys(WorkOrder::PRIORITIES))],
+            'target_selesai' => ['nullable', 'date_format:Y-m-d', ...($targetChanged ? ['after_or_equal:today'] : [])],
+        ], ['target_selesai.after_or_equal' => 'Target selesai tidak boleh sebelum hari ini.']);
+
+        $teknisi = Teknisi::findOrFail($data['teknisi_id']);
+        if (! $teknisi->aktif && $teknisi->id !== $workOrder->teknisi_id) {
+            throw ValidationException::withMessages([
+                'teknisi_id' => 'Teknisi maintenance yang dipilih berstatus non-aktif dalam daftar personel.',
+            ]);
+        }
+
+        $wo = $this->inventory->updateAssignment($workOrder, $teknisi, $data['prioritas'], $data['target_selesai'] ?? null, $id);
+
+        return $this->respond($request, $wo, 200, "Penugasan Work Order {$wo->nomor_wo} berhasil diperbarui.");
     }
 
     public function complete(Request $request, WorkOrder $workOrder): JsonResponse|RedirectResponse
@@ -113,11 +140,9 @@ class WorkOrderController extends Controller
         $filename = 'rekap-work-order-'.date('Ymd-His').'.csv';
 
         $query = WorkOrder::with(['masterBarang', 'teknisi', 'transaksiPenukaran', 'dibuatOleh', 'ditutupOleh'])
+            ->filterStatus($request->string('status')->toString())
             ->orderByDesc('id');
 
-        if ($status = $request->query('status')) {
-            $query->where('status', $status);
-        }
         if ($search = $request->query('search')) {
             $query->where(function ($q) use ($search) {
                 $q->where('nomor_wo', 'like', "%{$search}%")
@@ -131,7 +156,7 @@ class WorkOrderController extends Controller
             fprintf($handle, chr(0xEF).chr(0xBB).chr(0xBF));
             fputcsv($handle, [
                 'No', 'Nomor WO', 'Nomor Transaksi Ref', 'Tanggal Dibuat (WIB)',
-                'Kode Barang', 'Nama Barang', 'Teknisi', 'Prioritas', 'Status',
+                'Kode Barang', 'Nama Barang', 'Teknisi', 'Prioritas', 'Target Selesai', 'Status',
                 'Detail Kerusakan', 'Rincian Perbaikan', 'Dibuat Oleh', 'Ditutup Oleh', 'Tanggal Selesai',
             ]);
 
@@ -146,7 +171,8 @@ class WorkOrderController extends Controller
                         $r->masterBarang?->kode_barang ?: '-',
                         $r->masterBarang?->nama_barang ?: '-',
                         $r->nama_teknisi ?: ($r->teknisi?->nama ?: '-'),
-                        strtoupper($r->prioritas ?? 'MEDIUM'),
+                        strtoupper($r->priorityLabel()),
+                        $r->target_selesai_at?->format('Y-m-d') ?? '-',
                         strtoupper($r->status),
                         $r->detail_kerusakan ?: '-',
                         $r->rincian_perbaikan ?: '-',

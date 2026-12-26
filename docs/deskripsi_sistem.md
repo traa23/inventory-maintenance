@@ -266,6 +266,9 @@ Seluruh 12 fitur berikut adalah fitur yang benar-benar aktif di sistem saat ini:
    - Tabel WO dengan filter status tab (`open`, `in_progress`, `completed`, `failed`), pencarian nomor WO atau kode barang.
    - Halaman detail WO (`/admin/wo/{id}`).
    - Form modal serah terima / Handover (`POST /admin/wo/{id}/handover`): input hasil perbaikan, rincian teknis, dan upload foto after.
+   - Mulai dikerjakan (`POST /admin/wo/{id}/start`): status `open` menjadi `in_progress`, untuk semua pengguna aktif.
+   - Ubah penugasan (`PUT /admin/wo/{id}`): teknisi, prioritas, dan target selesai, untuk admin dan supervisor.
+   - Filter Terlambat: target selesai terlewat, atau lebih dari 30 hari terbuka jika tanpa target.
    - Foto after maksimal 3 per WO: tambah (`POST /admin/wo/{id}/foto-after`, field `foto_after[]`) dan hapus (`DELETE /admin/wo/{id}/foto-after/{nama_file}`).
    - Cetak Surat Perintah Kerja / SPK WO (`GET /admin/wo/{id}/print`).
    - Cetak Laporan Hasil Perbaikan / Handover (`GET /admin/wo/{id}/hasil/print`).
@@ -283,6 +286,7 @@ Seluruh 12 fitur berikut adalah fitur yang benar-benar aktif di sistem saat ini:
 10. **Pengunduhan Backup Database (`/admin/backup`):**
     - Eksklusif hanya untuk Administrator Utama (`admin@besmindo.com`). Akun lain diblokir HTTP 403 Forbidden.
     - Mengunduh file backup SQL mentah seluruh tabel dan data sistem (`GET /admin/backup/download`).
+    - Cadangan otomatis harian berisi database dan foto (`.zip`), dapat juga dibuat manual (`POST /admin/backup`) dan diunduh (`GET /admin/backup/files/{file}`).
 11. **Profil Pengguna & Ganti Password (`/admin/profile`):**
     - Edit profil (nama, email, departemen).
     - Ganti password dengan verifikasi password saat ini (`Hash::check`) dan konfirmasi password baru minimal 6 karakter.

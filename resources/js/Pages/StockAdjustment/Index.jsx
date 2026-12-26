@@ -99,7 +99,7 @@ export default function StockAdjustmentIndex({
             description="Pencatatan koreksi fisik stok gudang, selisih opname berkala, dan penyesuaian inventaris resmi."
             breadcrumbs={[{ label: "Operasional" }, { label: "Penyesuaian Stok" }]}
             actions={
-                <div className="flex items-center gap-2">
+                <div className="flex flex-wrap items-center gap-2">
                     {canManage && (
                         <Button asChild variant="outline" size="sm">
                             <a href="/admin/penyesuaian-stok/export" download>

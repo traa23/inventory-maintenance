@@ -6,6 +6,7 @@ use App\Models\MasterBarang;
 use App\Models\PicLapangan;
 use App\Models\Teknisi;
 use App\Models\TransaksiPenukaran;
+use App\Models\WorkOrder;
 use App\Services\InventoryPresenter;
 use App\Services\InventoryService;
 use App\Services\PhotoStorage;
@@ -25,7 +26,7 @@ class PenukaranController extends Controller
 
     public function index(Request $request): Response
     {
-        $query = TransaksiPenukaran::query();
+        $query = TransaksiPenukaran::with(InventoryPresenter::PENUKARAN_ROW_RELATIONS);
         if ($search = $request->string('search')->trim()->toString()) {
             $query->where(fn ($q) => $q->where('nomor_transaksi', 'like', "%$search%")
                 ->orWhere('nama_pekerja_lapangan', 'like', "%$search%")
@@ -42,7 +43,7 @@ class PenukaranController extends Controller
         }
 
         return Inertia::render('Penukaran/Index', [
-            'penukaran' => $query->latest('id')->paginate(15)->withQueryString()->through(fn ($trx) => $this->presenter->penukaran($trx)),
+            'penukaran' => $query->latest('id')->paginate(15)->withQueryString()->through(fn ($trx) => $this->presenter->penukaranRow($trx)),
             'filters' => ['search' => $search ?? ''], 'canManage' => (bool) $request->user()?->aktif,
         ]);
     }
@@ -69,8 +70,10 @@ class PenukaranController extends Controller
             'jumlah' => ['required', 'integer', 'min:1', 'max:'.MasterBarang::MAX_STOCK],
             'status_awal' => ['required', Rule::in(['repair', 'scrap'])],
             'uraian_kerusakan' => ['nullable', 'string', 'max:10000'],
+            'prioritas' => ['nullable', Rule::in(array_keys(WorkOrder::PRIORITIES))],
+            'target_selesai' => ['nullable', 'date_format:Y-m-d', 'after_or_equal:today'],
             'foto_before' => ['nullable', 'image', 'max:5120'],
-        ]);
+        ], ['target_selesai.after_or_equal' => 'Target selesai tidak boleh sebelum hari ini.']);
         $pic = PicLapangan::findOrFail($data['pic_lapangan_id']);
         $tech = isset($data['teknisi_id']) ? Teknisi::findOrFail($data['teknisi_id']) : null;
         if (! $pic->aktif) {

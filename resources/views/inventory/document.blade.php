@@ -508,11 +508,11 @@
             </tr>
             <tr>
                 <td class="label">Prioritas Penanganan</td>
-                <td class="value">{{ strtoupper($wo->prioritas ?? 'Medium') }}</td>
+                <td class="value">{{ strtoupper($wo->priorityLabel()) }}{{ $wo->target_selesai_at ? ' · Target '.$wo->target_selesai_at->format('d/m/Y') : '' }}</td>
                 <td class="label">Status Perbaikan WO</td>
                 <td class="value">
                     <span style="font-weight: 800; color: {{ match ($wo->status) { 'completed' => '#15803d', 'failed' => '#b91c1c', 'cancelled' => '#475569', default => '#0369a1' } }};">
-                        {{ $wo->status === 'cancelled' ? 'DIBATALKAN' : strtoupper($wo->status) }}
+                        {{ match ($wo->status) { 'cancelled' => 'DIBATALKAN', 'in_progress' => 'DALAM PROSES', default => strtoupper($wo->status) } }}
                     </span>
                 </td>
             </tr>

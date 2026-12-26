@@ -4,8 +4,10 @@ namespace App\Services;
 
 use App\Models\MasterBarang;
 use App\Models\StockAdjustment;
+use App\Models\Teknisi;
 use App\Models\TransaksiPenukaran;
 use App\Models\WorkOrder;
+use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Str;
 use Illuminate\Validation\ValidationException;
@@ -72,6 +74,8 @@ class InventoryService
                     'teknisi_id' => $data['teknisi_id'],
                     'nama_teknisi' => $data['teknisi_nama'],
                     'status' => 'open',
+                    'prioritas' => $data['prioritas'] ?? 'medium',
+                    'target_selesai_at' => $this->endOfDay($data['target_selesai'] ?? null),
                     'detail_kerusakan' => $data['uraian_kerusakan'] ?? null,
                     'dibuat_oleh' => $userId,
                     'dibuat_at' => now(),
@@ -87,7 +91,7 @@ class InventoryService
     {
         return DB::transaction(function () use ($workOrder, $data, $userId) {
             $wo = WorkOrder::query()->whereKey($workOrder->id)->lockForUpdate()->firstOrFail();
-            if (! in_array($wo->status, ['open', 'in_progress'], true)) {
+            if (! $wo->isActive()) {
                 throw ValidationException::withMessages([
                     'status' => 'Dokumen Work Order ini telah ditutup (selesai/gagal) dan tidak dapat diproses ulang.',
                 ]);
@@ -114,6 +118,69 @@ class InventoryService
 
             return $wo->refresh();
         }, 3);
+    }
+
+    public function startWork(WorkOrder $workOrder, int $userId): WorkOrder
+    {
+        return DB::transaction(function () use ($workOrder, $userId) {
+            $wo = WorkOrder::query()->whereKey($workOrder->id)->lockForUpdate()->firstOrFail();
+            if ($wo->status !== 'open') {
+                throw ValidationException::withMessages([
+                    'status' => 'Hanya Work Order berstatus Terbuka yang dapat mulai dikerjakan.',
+                ]);
+            }
+            $wo->update(['status' => 'in_progress']);
+            $this->audit($userId, 'wo.started', $wo, ['teknisi' => $wo->nama_teknisi ?? '—']);
+
+            return $wo->refresh();
+        }, 3);
+    }
+
+    public function updateAssignment(WorkOrder $workOrder, Teknisi $teknisi, string $prioritas, ?string $targetSelesai, int $userId): WorkOrder
+    {
+        return DB::transaction(function () use ($workOrder, $teknisi, $prioritas, $targetSelesai, $userId) {
+            $wo = WorkOrder::query()->whereKey($workOrder->id)->lockForUpdate()->firstOrFail();
+            if (! $wo->isActive()) {
+                throw ValidationException::withMessages([
+                    'status' => 'Work Order ini telah ditutup sehingga penugasannya tidak dapat diubah.',
+                ]);
+            }
+
+            $before = $this->assignment($wo);
+            $wo->update([
+                'teknisi_id' => $teknisi->id,
+                'nama_teknisi' => $teknisi->id === $wo->teknisi_id ? $wo->nama_teknisi ?? $teknisi->nama : $teknisi->nama,
+                'prioritas' => $prioritas,
+                'target_selesai_at' => $this->endOfDay($targetSelesai),
+            ]);
+
+            $changes = [];
+            foreach (array_diff_assoc($this->assignment($wo), $before) as $field => $value) {
+                $changes[$field] = "{$before[$field]} → {$value}";
+            }
+            if ($changes) {
+                $this->audit($userId, 'wo.assignment_updated', $wo, $changes);
+            }
+
+            return $wo->refresh();
+        }, 3);
+    }
+
+    /**
+     * @return array<string, string>
+     */
+    private function assignment(WorkOrder $wo): array
+    {
+        return [
+            'teknisi' => $wo->nama_teknisi ?? '—',
+            'prioritas' => $wo->priorityLabel(),
+            'target_selesai' => $wo->target_selesai_at?->format('d/m/Y') ?? '—',
+        ];
+    }
+
+    private function endOfDay(?string $date): ?Carbon
+    {
+        return $date ? Carbon::createFromFormat('Y-m-d', $date)->endOfDay() : null;
     }
 
     /**

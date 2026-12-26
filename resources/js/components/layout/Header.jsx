@@ -78,7 +78,7 @@ export function Header({ breadcrumbs = [], autoReload = true }) {
                 {autoReload ? (
                     <div
                         className="hidden sm:flex items-center gap-2 rounded-full border border-emerald-500/20 bg-emerald-500/10 px-3 py-1 text-xs text-emerald-600 dark:text-emerald-400"
-                        title="Auto-reload aktif: Data diperbarui secara otomatis tanpa perlu refresh manual"
+                        title="Data diperbarui otomatis setiap 30 detik tanpa perlu refresh manual"
                     >
                         <span className="relative flex size-2">
                             <span className="absolute inline-flex h-full w-full animate-ping rounded-full bg-emerald-400 opacity-75"></span>

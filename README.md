@@ -16,6 +16,10 @@ php artisan serve
 
 Menjadikan sebuah akun Super Admin: `php artisan user:super-admin email@contoh.com`
 
+## Cadangan data
+
+Database dan semua foto dicadangkan otomatis sekali sehari saat sistem dipakai, ke `storage/app/backups` (7 hari terakhir). Isi `BACKUP_PATH` di `.env` untuk menyimpannya di drive lain. Cadangan manual: menu Cadangan Database, atau `php artisan backup:run`.
+
 ## Struktur
 
 | Lokasi | Isi |
@@ -30,6 +34,7 @@ Menjadikan sebuah akun Super Admin: `php artisan user:super-admin email@contoh.c
 | `resources/js/components/layout` | Kerangka halaman: sidebar, header |
 | `resources/js/components/shared` | Komponen yang dipakai banyak halaman: notifikasi, konfirmasi, paginasi, foto, kamera QR |
 | `resources/js/components/master` | Halaman data master (Barang, PIC, Teknisi) |
+| `resources/js/components/wo` | Penugasan dan penanda Work Order |
 | `resources/js/components/ui` | Komponen dasar shadcn dan Magic UI |
 | `resources/js/lib`, `resources/js/hooks` | Format tanggal dan angka, alamat, hook |
 | `resources/views/inventory` | Dokumen PDF |

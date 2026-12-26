@@ -4,7 +4,7 @@ import { SidebarProvider, SidebarInset } from "@/components/ui/sidebar";
 import { AppSidebar } from "./AppSidebar";
 import { Header } from "./Header";
 
-function AutoReloader({ interval = 4000 }) {
+function AutoReloader({ interval = 30000 }) {
     usePoll(
         interval,
         {
@@ -26,7 +26,7 @@ export function AppLayout({
     breadcrumbs = [],
     actions,
     autoReload = true,
-    reloadInterval = 4000,
+    reloadInterval = 30000,
     children,
 }) {
     return (
@@ -46,7 +46,7 @@ export function AppLayout({
                 <div className="flex-1 px-4 py-6 sm:px-6 md:px-8 w-full space-y-6">
                     {/* Page Title & Actions */}
                     <div className="flex flex-col gap-2 sm:flex-row sm:items-center sm:justify-between">
-                        <div className="space-y-1">
+                        <div className="min-w-0 space-y-1">
                             <h1 className="wrap-anywhere text-2xl font-bold tracking-tight text-foreground sm:text-3xl">
                                 {title}
                             </h1>
@@ -57,7 +57,7 @@ export function AppLayout({
                             )}
                         </div>
                         {actions && (
-                            <div className="no-print flex items-center gap-2 pt-2 sm:pt-0">
+                            <div className="no-print flex flex-wrap items-center gap-2 pt-2 sm:shrink-0 sm:pt-0">
                                 {actions}
                             </div>
                         )}
