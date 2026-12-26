@@ -3,6 +3,7 @@
 namespace App\Http\Controllers;
 
 use App\Models\User;
+use App\Services\AccountPassword;
 use App\Services\InventoryService;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\RedirectResponse;
@@ -40,10 +41,10 @@ class ProfileController extends Controller
         return $this->respond($request, $user->refresh(), 200, 'Informasi profil akun Anda berhasil diperbarui.');
     }
 
-    public function updatePassword(Request $request): JsonResponse|RedirectResponse
+    public function updatePassword(Request $request, AccountPassword $passwords): JsonResponse|RedirectResponse
     {
-        $userId = $this->userId($request);
-        $user = User::findOrFail($userId);
+        $this->userId($request);
+        $user = $request->user();
 
         $request->validate([
             'current_password' => ['required', 'string'],
@@ -54,9 +55,8 @@ class ProfileController extends Controller
             throw ValidationException::withMessages(['current_password' => 'Kata sandi saat ini yang Anda masukkan tidak sesuai dengan catatan sistem.']);
         }
 
-        $user->update(['password' => Hash::make($request->password)]);
-        $this->inventory->audit($userId, 'profile.password_changed', $user);
+        $passwords->change($user, $request->string('password')->toString());
 
-        return $this->respond($request, ['message' => 'Kata sandi berhasil diperbarui.'], 200, 'Kata sandi akun Anda berhasil diperbarui dengan aman.');
+        return $this->respond($request, ['message' => 'Kata sandi berhasil diperbarui.'], 200, 'Kata sandi berhasil diganti. Perangkat lain yang memakai akun ini sudah dikeluarkan.');
     }
 }

@@ -16,6 +16,8 @@ php artisan serve
 
 Menjadikan sebuah akun Super Admin: `php artisan user:super-admin email@contoh.com`
 
+Super Admin lupa kata sandi: `php artisan user:reset-password email@contoh.com` menampilkan kata sandi sementara yang wajib diganti saat masuk.
+
 ## Cadangan data
 
 Database dan semua foto dicadangkan otomatis sekali sehari saat sistem dipakai, ke `storage/app/backups` (7 hari terakhir). Isi `BACKUP_PATH` di `.env` untuk menyimpannya di drive lain. Cadangan manual: menu Cadangan Database, atau `php artisan backup:run`.

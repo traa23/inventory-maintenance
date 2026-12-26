@@ -45,6 +45,8 @@ class User extends Authenticatable
             'password' => 'hashed',
             'aktif' => 'boolean',
             'is_super_admin' => 'boolean',
+            'must_change_password' => 'boolean',
+            'password_reset_requested_at' => 'datetime',
         ];
     }
 }

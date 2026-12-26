@@ -242,7 +242,8 @@ Seluruh 12 fitur berikut adalah fitur yang benar-benar aktif di sistem saat ini:
    - Tambah barang baru (`POST /admin/barang`).
    - Edit barang (`PUT /admin/barang/{id}`).
    - Nonaktifkan barang (`DELETE /admin/barang/{id}` &rarr; `aktif = false`).
-   - Ekspor data barang ke CSV dengan UTF-8 BOM (`GET /admin/barang/export`).
+   - Ekspor data barang ke Excel `.xlsx` (`GET /admin/barang/export`).
+   - Impor barang dari Excel (`/admin/barang/import`): template, pratinjau, lalu simpan. Sel kosong tidak mengubah data; selisih stok fisik dicatat sebagai Penyesuaian Stok.
 3. **Manajemen PIC Lapangan (`/admin/pic`):**
    - Tabel daftar PIC pembawa alat dari rig/site, pencarian, pagination 25 baris.
    - Tambah PIC baru (`POST /admin/pic`).
@@ -261,7 +262,7 @@ Seluruh 12 fitur berikut adalah fitur yang benar-benar aktif di sistem saat ini:
    - Fitur Pembatalan Transaksi / Reversal (`POST /admin/penukaran/{id}/reverse`).
    - Cetak Berita Acara Penukaran Resmi (`GET /admin/penukaran/{id}/print`).
    - Cetak Berita Acara Scrap Khusus (`GET /admin/penukaran/{id}/scrap/print`).
-   - Ekspor riwayat penukaran ke CSV (`GET /admin/penukaran/export`).
+   - Ekspor riwayat penukaran ke Excel (`GET /admin/penukaran/export`).
 6. **Manajemen Work Order Bengkel (`/admin/wo`):**
    - Tabel WO dengan filter status tab (`open`, `in_progress`, `completed`, `failed`), pencarian nomor WO atau kode barang.
    - Halaman detail WO (`/admin/wo/{id}`).
@@ -272,14 +273,14 @@ Seluruh 12 fitur berikut adalah fitur yang benar-benar aktif di sistem saat ini:
    - Foto after maksimal 3 per WO: tambah (`POST /admin/wo/{id}/foto-after`, field `foto_after[]`) dan hapus (`DELETE /admin/wo/{id}/foto-after/{nama_file}`).
    - Cetak Surat Perintah Kerja / SPK WO (`GET /admin/wo/{id}/print`).
    - Cetak Laporan Hasil Perbaikan / Handover (`GET /admin/wo/{id}/hasil/print`).
-   - Ekspor data WO ke CSV (`GET /admin/wo/export`).
+   - Ekspor data WO ke Excel (`GET /admin/wo/export`).
 7. **Penyesuaian Stok & Stock Opname (`/admin/penyesuaian-stok`):**
    - Tabel riwayat penyesuaian stok opname fisik.
    - Form modal penyesuaian stok manual (`POST /admin/penyesuaian-stok`): input stok fisik sesudah, jenis penyesuaian, dan alasan.
-   - Ekspor data penyesuaian stok ke CSV (`GET /admin/penyesuaian-stok/export`).
+   - Ekspor data penyesuaian stok ke Excel (`GET /admin/penyesuaian-stok/export`).
 8. **Laporan & Rekapitulasi Terfilter (`/admin/laporan`):**
    - Filter berdasarkan rentang tanggal (`start_date`, `end_date`) dan tipe laporan (`penukaran`, `wo`, `stok_adjustment`).
-   - Ekspor berkas CSV rekapitulasi resmi (`GET /admin/laporan/export`).
+   - Ekspor berkas Excel rekapitulasi resmi (`GET /admin/laporan/export`).
 9. **Log Audit Sistem (`/admin/audit`):**
    - Eksklusif hanya untuk Administrator Utama (`admin@besmindo.com`). Akun lain diblokir HTTP 403 Forbidden.
    - Tabel rekam jejak seluruh aktivitas mutasi sistem, timestamp, user pelaksana, nama aksi, dan JSON payload.
@@ -293,15 +294,17 @@ Seluruh 12 fitur berikut adalah fitur yang benar-benar aktif di sistem saat ini:
 12. **Kartu Stok (`/admin/barang/{id}/kartu-stok`):**
     - Riwayat stok ready beserta sisa stok, dihitung dari dokumen penukaran, WO selesai, penyesuaian, barang masuk, dan pembatalannya.
 13. **Lonceng Notifikasi:**
-    - Jumlah barang yang mencapai batas minimum dan WO terlambat, dengan tautan ke daftarnya.
+    - Jumlah barang yang mencapai batas minimum dan WO terlambat, dengan tautan ke daftarnya. Super Admin juga melihat jumlah pengguna yang lupa kata sandi.
 14. **Profil Pengguna & Ganti Password (`/admin/profile`):**
     - Edit profil (nama, email, departemen).
-    - Ganti password dengan verifikasi password saat ini (`Hash::check`) dan konfirmasi password baru minimal 6 karakter.
+    - Ganti password dengan verifikasi password saat ini (`Hash::check`) dan konfirmasi password baru minimal 6 karakter. Perangkat lain yang memakai akun itu otomatis keluar.
+    - Lupa password (`/lupa-password`): permintaan diteruskan ke Super Admin, tanpa email.
 15. **Manajemen Pengguna / Users (`/admin/users`):**
     - Eksklusif hanya untuk Administrator Utama (`admin@besmindo.com`). Akun lain diblokir HTTP 403 Forbidden.
     - Tambah user baru (nama, email, password min 6, role: `admin`, `supervisor`, `operator`, departemen).
     - Edit user (nama, email, role, departemen, reset password).
     - Toggle aktif/nonaktifkan akun (dengan proteksi *Self-Deactivation Guard*).
+    - Reset sandi: membuat password sementara yang tampil sekali dan wajib diganti saat masuk (`/ganti-password`).
 
 ---
 
@@ -315,7 +318,8 @@ Seluruh 12 fitur berikut adalah fitur yang benar-benar aktif di sistem saat ini:
 | **Input Penukaran Barang Baru** | ✅ Akses Penuh | ✅ Akses Penuh | ✅ Akses Penuh | ✅ Akses Penuh |
 | **Penyelesaian Handover Work Order** | ✅ Akses Penuh | ✅ Akses Penuh | ✅ Akses Penuh | ✅ Akses Penuh |
 | **Cetak Dokumen Fisik (BA, SPK, Scrap)** | ✅ Akses Penuh | ✅ Akses Penuh | ✅ Akses Penuh | ✅ Akses Penuh |
-| **Ekspor Laporan CSV** | ✅ Akses Penuh | ✅ Akses Penuh | ✅ Akses Penuh | ❌ Dilarang (403) |
+| **Ekspor Laporan Excel** | ✅ Akses Penuh | ✅ Akses Penuh | ✅ Akses Penuh | ❌ Dilarang (403) |
+| **Impor Barang dari Excel** | ✅ Akses Penuh | ✅ Akses Penuh | ✅ Akses Penuh | ❌ Dilarang (403) |
 | **Eksekusi Reversal Transaksi** | ✅ Akses Penuh | ✅ Akses Penuh | ✅ Butuh Alasan | ❌ Dilarang (403) |
 | **Eksekusi Penyesuaian Stok Opname** | ✅ Akses Penuh | ✅ Akses Penuh | ✅ Butuh Alasan | ❌ Dilarang (403) |
 | **Catat & Batalkan Barang Masuk** | ✅ Akses Penuh | ✅ Akses Penuh | ✅ Akses Penuh | ❌ Dilarang (403) |

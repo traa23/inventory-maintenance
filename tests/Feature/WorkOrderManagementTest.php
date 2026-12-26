@@ -12,11 +12,12 @@ use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\DB;
 use Inertia\Testing\AssertableInertia;
 use PHPUnit\Framework\Attributes\DataProvider;
+use Tests\ReadsSpreadsheets;
 use Tests\TestCase;
 
 class WorkOrderManagementTest extends TestCase
 {
-    use RefreshDatabase;
+    use ReadsSpreadsheets, RefreshDatabase;
 
     private function user(string $role = 'admin'): User
     {
@@ -140,8 +141,8 @@ class WorkOrderManagementTest extends TestCase
 
         $this->actingAs($this->user())->get('/admin/wo?status=overdue')->assertOk()
             ->assertInertia(fn (AssertableInertia $page) => $page->has('workOrders.data', $overdue ? 1 : 0));
-        $this->assertStringContainsString($overdue ? $wo->nomor_wo : 'Nomor WO', $this->get('/admin/wo/export?status=overdue')->streamedContent());
-        $this->assertStringContainsString($wo->nomor_wo, $this->get('/admin/wo/export?status=all')->streamedContent());
+        $this->assertStringContainsString($overdue ? $wo->nomor_wo : 'Nomor WO', $this->sheetText($this->get('/admin/wo/export?status=overdue')));
+        $this->assertStringContainsString($wo->nomor_wo, $this->sheetText($this->get('/admin/wo/export?status=all')));
     }
 
     public function test_new_exchange_passes_priority_and_target_to_its_work_order(): void

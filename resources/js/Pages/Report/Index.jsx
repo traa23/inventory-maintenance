@@ -66,7 +66,7 @@ export default function ReportIndex({
                     <Button asChild variant="outline" size="sm">
                         <a href={exportUrl} download>
                             <FileSpreadsheet className="size-3.5 mr-1.5" />
-                            Unduh Rekap Excel (.csv)
+                            Unduh Rekap Excel
                         </a>
                     </Button>
                 )

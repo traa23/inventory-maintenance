@@ -1,6 +1,6 @@
 import React from "react";
 import { Link, usePage } from "@inertiajs/react";
-import { Bell, CheckCircle2, ClipboardList, PackageOpen } from "lucide-react";
+import { Bell, CheckCircle2, ClipboardList, KeyRound, PackageOpen } from "lucide-react";
 import {
     DropdownMenu,
     DropdownMenuContent,
@@ -14,8 +14,15 @@ import { urls } from "@/lib/urls";
 
 /** Hal yang perlu ditindak. Jumlahnya ikut diperbarui bersama data halaman. */
 export function NotificationBell() {
-    const { low_stock = 0, overdue_wo = 0 } = usePage().props.attention ?? {};
+    const { low_stock = 0, overdue_wo = 0, password_requests = 0 } = usePage().props.attention ?? {};
     const items = [
+        {
+            count: password_requests,
+            title: `${fmtNumber(password_requests)} pengguna lupa kata sandi`,
+            description: "Beri kata sandi sementara",
+            href: `${urls.users}?status=lupa-sandi`,
+            icon: KeyRound,
+        },
         {
             count: low_stock,
             title: `${fmtNumber(low_stock)} barang stoknya menipis`,
@@ -31,7 +38,7 @@ export function NotificationBell() {
             icon: ClipboardList,
         },
     ].filter((item) => item.count > 0);
-    const total = low_stock + overdue_wo;
+    const total = low_stock + overdue_wo + password_requests;
 
     return (
         <DropdownMenu>

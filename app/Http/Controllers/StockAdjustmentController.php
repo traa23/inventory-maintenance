@@ -5,6 +5,7 @@ namespace App\Http\Controllers;
 use App\Models\MasterBarang;
 use App\Models\StockAdjustment;
 use App\Services\InventoryService;
+use App\Services\Spreadsheet;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
@@ -54,10 +55,10 @@ class StockAdjustmentController extends Controller
         return $this->respond($request, $adjustment, 201, 'Penyesuaian stok opname berhasil dibukukan dan diverifikasi.');
     }
 
-    public function export(Request $request): StreamedResponse
+    public function export(Request $request, Spreadsheet $spreadsheet): StreamedResponse
     {
         $this->userId($request);
-        $query = StockAdjustment::with(['barang', 'user'])->latest();
+        $query = StockAdjustment::with(['barang', 'user'])->latest('id');
 
         if ($request->filled('search')) {
             $s = $request->search;
@@ -68,32 +69,6 @@ class StockAdjustmentController extends Controller
             });
         }
 
-        $filename = 'stock_adjustments_'.now()->format('Ymd_His').'.csv';
-
-        return response()->streamDownload(function () use ($query) {
-            $handle = fopen('php://output', 'w');
-            fwrite($handle, "\xEF\xBB\xBF");
-            fputcsv($handle, ['ID', 'WAKTU', 'KODE BARANG', 'NAMA BARANG', 'JENIS PENYESUAIAN', 'STOK SEBELUM', 'STOK SESUDAH', 'SELISIH', 'PETUGAS', 'ALASAN']);
-
-            $query->chunk(250, function ($records) use ($handle) {
-                foreach ($records as $r) {
-                    fputcsv($handle, [
-                        $r->id,
-                        $r->created_at->format('Y-m-d H:i:s'),
-                        $r->barang?->kode_barang ?? '-',
-                        $r->barang?->nama_barang ?? '-',
-                        strtoupper($r->jenis_penyesuaian),
-                        $r->stok_sebelum,
-                        $r->stok_sesudah,
-                        ($r->selisih > 0 ? '+'.$r->selisih : $r->selisih),
-                        $r->user?->name ?? 'Sistem',
-                        $r->alasan,
-                    ]);
-                }
-            });
-            fclose($handle);
-        }, $filename, [
-            'Content-Type' => 'text/csv; charset=UTF-8',
-        ]);
+        return $spreadsheet->download('rekap-penyesuaian-stok', StockAdjustment::EXPORT_HEADINGS, $query->lazy(250)->map->exportRow());
     }
 }

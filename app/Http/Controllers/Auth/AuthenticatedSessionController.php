@@ -57,6 +57,7 @@ class AuthenticatedSessionController extends Controller
 
         RateLimiter::clear($throttleKey);
         $request->session()->regenerate();
+        $request->user()->forceFill(['password_reset_requested_at' => null])->save();
 
         return redirect()->intended(route('dashboard'));
     }

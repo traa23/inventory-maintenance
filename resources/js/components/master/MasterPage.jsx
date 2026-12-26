@@ -2,6 +2,7 @@ import React, { useState } from "react";
 import { Link, router } from "@inertiajs/react";
 import {
     FileSpreadsheet,
+    FileUp,
     History,
     MoreHorizontal,
     Pencil,
@@ -77,7 +78,15 @@ export function MasterPage({
             breadcrumbs={[{ label: "Data Master" }, { label: cfg.title }]}
             autoReload={!open && !deleting}
             actions={
-                <div className="flex items-center gap-2">
+                <div className="flex flex-wrap items-center gap-2">
+                    {kind === "barang" && canManage && (
+                        <Button asChild variant="outline" size="sm">
+                            <Link href={`${cfg.endpoint}/import`}>
+                                <FileUp className="size-4" />
+                                Impor Excel
+                            </Link>
+                        </Button>
+                    )}
                     {kind === "barang" && canManage && (
                         <Button asChild variant="outline" size="sm">
                             <a href={withFilters("/admin/barang/export", filter)} download>

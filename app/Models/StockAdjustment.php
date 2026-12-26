@@ -10,6 +10,12 @@ class StockAdjustment extends Model
 {
     use HasFactory;
 
+    /** Columns of the Excel file, in the order of exportRow(). */
+    public const array EXPORT_HEADINGS = [
+        'ID', 'Waktu', 'Kode Barang', 'Nama Barang', 'Jenis Penyesuaian',
+        'Stok Sebelum', 'Stok Sesudah', 'Selisih', 'Petugas', 'Alasan',
+    ];
+
     protected $table = 'stock_adjustments';
 
     protected $fillable = [
@@ -36,5 +42,17 @@ class StockAdjustment extends Model
     public function user(): BelongsTo
     {
         return $this->belongsTo(User::class, 'user_id');
+    }
+
+    /**
+     * @return list<mixed>
+     */
+    public function exportRow(): array
+    {
+        return [
+            $this->id, $this->created_at, $this->barang?->kode_barang ?? '-', $this->barang?->nama_barang ?? '-',
+            strtoupper($this->jenis_penyesuaian), $this->stok_sebelum, $this->stok_sesudah, $this->selisih,
+            $this->user?->name ?? 'Sistem', $this->alasan,
+        ];
     }
 }

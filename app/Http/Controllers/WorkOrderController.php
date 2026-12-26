@@ -7,6 +7,7 @@ use App\Models\WorkOrder;
 use App\Services\InventoryPresenter;
 use App\Services\InventoryService;
 use App\Services\PhotoStorage;
+use App\Services\Spreadsheet;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
@@ -134,11 +135,9 @@ class WorkOrderController extends Controller
         return $this->respond($request, $workOrder->refresh(), 200, 'Foto hasil perbaikan berhasil dihapus.');
     }
 
-    public function export(Request $request): StreamedResponse
+    public function export(Request $request, Spreadsheet $spreadsheet): StreamedResponse
     {
         $this->userId($request);
-        $filename = 'rekap-work-order-'.date('Ymd-His').'.csv';
-
         $query = WorkOrder::with(['masterBarang', 'teknisi', 'transaksiPenukaran', 'dibuatOleh', 'ditutupOleh'])
             ->filterStatus($request->string('status')->toString())
             ->orderByDesc('id');
@@ -151,42 +150,27 @@ class WorkOrderController extends Controller
             });
         }
 
-        return response()->streamDownload(function () use ($query) {
-            $handle = fopen('php://output', 'w');
-            fprintf($handle, chr(0xEF).chr(0xBB).chr(0xBF));
-            fputcsv($handle, [
-                'No', 'Nomor WO', 'Nomor Transaksi Ref', 'Tanggal Dibuat (WIB)',
-                'Kode Barang', 'Nama Barang', 'Teknisi', 'Prioritas', 'Target Selesai', 'Status',
-                'Detail Kerusakan', 'Rincian Perbaikan', 'Dibuat Oleh', 'Ditutup Oleh', 'Tanggal Selesai',
-            ]);
-
-            $no = 1;
-            $query->chunk(250, function ($records) use ($handle, &$no) {
-                foreach ($records as $r) {
-                    fputcsv($handle, [
-                        $no++,
-                        $r->nomor_wo,
-                        $r->transaksiPenukaran?->nomor_transaksi ?: '-',
-                        $r->dibuat_at ? $r->dibuat_at->timezone('Asia/Jakarta')->format('Y-m-d H:i') : '-',
-                        $r->masterBarang?->kode_barang ?: '-',
-                        $r->masterBarang?->nama_barang ?: '-',
-                        $r->nama_teknisi ?: ($r->teknisi?->nama ?: '-'),
-                        strtoupper($r->priorityLabel()),
-                        $r->target_selesai_at?->format('Y-m-d') ?? '-',
-                        strtoupper($r->status),
-                        $r->detail_kerusakan ?: '-',
-                        $r->rincian_perbaikan ?: '-',
-                        $r->dibuatOleh?->name ?: '-',
-                        $r->ditutupOleh?->name ?: '-',
-                        $r->ditutup_at ? $r->ditutup_at->timezone('Asia/Jakarta')->format('Y-m-d H:i') : '-',
-                    ]);
-                }
-            });
-            fclose($handle);
-        }, $filename, [
-            'Content-Type' => 'text/csv; charset=UTF-8',
-            'Content-Disposition' => "attachment; filename=\"{$filename}\"",
-        ]);
+        return $spreadsheet->download('rekap-work-order', [
+            'No', 'Nomor WO', 'Nomor Transaksi Ref', 'Tanggal Dibuat (WIB)',
+            'Kode Barang', 'Nama Barang', 'Teknisi', 'Prioritas', 'Target Selesai', 'Status',
+            'Detail Kerusakan', 'Rincian Perbaikan', 'Dibuat Oleh', 'Ditutup Oleh', 'Tanggal Selesai',
+        ], $query->lazy(250)->map(fn (WorkOrder $r, int $index) => [
+            $index + 1,
+            $r->nomor_wo,
+            $r->transaksiPenukaran?->nomor_transaksi ?: '-',
+            $r->dibuat_at?->timezone('Asia/Jakarta'),
+            $r->masterBarang?->kode_barang ?: '-',
+            $r->masterBarang?->nama_barang ?: '-',
+            $r->nama_teknisi ?: ($r->teknisi?->nama ?: '-'),
+            strtoupper($r->priorityLabel()),
+            $r->target_selesai_at?->startOfDay(),
+            strtoupper($r->status),
+            $r->detail_kerusakan ?: '-',
+            $r->rincian_perbaikan ?: '-',
+            $r->dibuatOleh?->name ?: '-',
+            $r->ditutupOleh?->name ?: '-',
+            $r->ditutup_at?->timezone('Asia/Jakarta'),
+        ]));
     }
 
     /**

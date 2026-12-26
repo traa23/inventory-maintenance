@@ -10,6 +10,7 @@ use App\Models\WorkOrder;
 use App\Services\InventoryPresenter;
 use App\Services\InventoryService;
 use App\Services\PhotoStorage;
+use App\Services\Spreadsheet;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
@@ -123,54 +124,38 @@ class PenukaranController extends Controller
         return response()->json($reversed);
     }
 
-    public function export(Request $request): StreamedResponse
+    public function export(Request $request, Spreadsheet $spreadsheet): StreamedResponse
     {
         $this->userId($request);
-        $filename = 'rekap-penukaran-'.date('Ymd-His').'.csv';
-
-        $query = TransaksiPenukaran::with(['masterBarang', 'barangPengganti', 'picLapangan', 'dibuatOleh'])
+        $records = TransaksiPenukaran::with(['masterBarang', 'barangPengganti', 'picLapangan', 'dibuatOleh'])
             ->filter($this->filters($request))
-            ->orderByDesc('id');
+            ->orderByDesc('id')
+            ->lazy(250);
 
-        return response()->streamDownload(function () use ($query) {
-            $handle = fopen('php://output', 'w');
-            fprintf($handle, chr(0xEF).chr(0xBB).chr(0xBF));
-            fputcsv($handle, [
-                'No', 'Nomor Transaksi', 'Dokumen PB', 'Tanggal Diterima (WIB)',
-                'PIC Lapangan', 'NIK PIC', 'Departemen', 'Barang Rusak (Kode)', 'Nama Barang Rusak',
-                'Barang Pengganti (Kode)', 'Nama Barang Pengganti', 'Jumlah Unit', 'Satuan',
-                'Status Awal', 'Uraian Kerusakan', 'Diterima Oleh', 'Status Reversal', 'Alasan Reversal',
-            ]);
-
-            $no = 1;
-            $query->chunk(250, function ($records) use ($handle, &$no) {
-                foreach ($records as $r) {
-                    fputcsv($handle, [
-                        $no++,
-                        $r->nomor_transaksi,
-                        $r->nomor_dokumen_pb ?: '-',
-                        $r->diterima_at ? $r->diterima_at->timezone('Asia/Jakarta')->format('Y-m-d H:i') : '-',
-                        $r->nama_pekerja_lapangan,
-                        $r->nomor_identitas_pekerja ?: '-',
-                        $r->departemen ?: ($r->picLapangan?->departemen ?: '-'),
-                        $r->masterBarang?->kode_barang ?: '-',
-                        $r->masterBarang?->nama_barang ?: '-',
-                        $r->barangPengganti?->kode_barang ?: '-',
-                        $r->barangPengganti?->nama_barang ?: '-',
-                        $r->jumlah,
-                        $r->satuan ?: ($r->masterBarang?->satuan ?: 'Ea'),
-                        strtoupper($r->status_awal),
-                        $r->uraian_kerusakan ?: '-',
-                        $r->dibuatOleh?->name ?: 'Admin',
-                        $r->is_reversed ? 'DIBATALKAN' : 'AKTIF',
-                        $r->alasan_reversal ?: '-',
-                    ]);
-                }
-            });
-            fclose($handle);
-        }, $filename, [
-            'Content-Type' => 'text/csv; charset=UTF-8',
-            'Content-Disposition' => "attachment; filename=\"{$filename}\"",
-        ]);
+        return $spreadsheet->download('rekap-penukaran', [
+            'No', 'Nomor Transaksi', 'Dokumen PB', 'Tanggal Diterima (WIB)',
+            'PIC Lapangan', 'NIK PIC', 'Departemen', 'Barang Rusak (Kode)', 'Nama Barang Rusak',
+            'Barang Pengganti (Kode)', 'Nama Barang Pengganti', 'Jumlah Unit', 'Satuan',
+            'Status Awal', 'Uraian Kerusakan', 'Diterima Oleh', 'Status Reversal', 'Alasan Reversal',
+        ], $records->map(fn (TransaksiPenukaran $r, int $index) => [
+            $index + 1,
+            $r->nomor_transaksi,
+            $r->nomor_dokumen_pb ?: '-',
+            $r->diterima_at?->timezone('Asia/Jakarta'),
+            $r->nama_pekerja_lapangan,
+            $r->nomor_identitas_pekerja ?: '-',
+            $r->departemen ?: ($r->picLapangan?->departemen ?: '-'),
+            $r->masterBarang?->kode_barang ?: '-',
+            $r->masterBarang?->nama_barang ?: '-',
+            $r->barangPengganti?->kode_barang ?: '-',
+            $r->barangPengganti?->nama_barang ?: '-',
+            $r->jumlah,
+            $r->satuan ?: ($r->masterBarang?->satuan ?: 'Ea'),
+            strtoupper($r->status_awal),
+            $r->uraian_kerusakan ?: '-',
+            $r->dibuatOleh?->name ?: 'Admin',
+            $r->is_reversed ? 'DIBATALKAN' : 'AKTIF',
+            $r->alasan_reversal ?: '-',
+        ]));
     }
 }

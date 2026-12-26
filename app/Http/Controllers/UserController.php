@@ -3,6 +3,7 @@
 namespace App\Http\Controllers;
 
 use App\Models\User;
+use App\Services\AccountPassword;
 use App\Services\InventoryService;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\RedirectResponse;
@@ -20,8 +21,12 @@ class UserController extends Controller
     public function index(Request $request): Response
     {
         abort_unless($request->user()?->isSuperAdmin(), 403, 'Akses ditolak. Fitur Kelola Pengguna hanya untuk Administrator Utama.');
-        $query = User::query()->orderBy('name', 'asc');
-        if ($search = $request->string('search')->trim()->toString()) {
+        $filters = $this->filters($request);
+        $query = User::query()->orderByRaw('password_reset_requested_at is null')->orderBy('name', 'asc');
+        if ($filters['status'] === 'lupa-sandi') {
+            $query->where('aktif', true)->whereNotNull('password_reset_requested_at');
+        }
+        if ($search = $filters['search']) {
             $query->where(fn ($q) => $q->where('name', 'like', "%$search%")
                 ->orWhere('email', 'like', "%$search%")
                 ->orWhere('departemen', 'like', "%$search%")
@@ -30,7 +35,7 @@ class UserController extends Controller
 
         return Inertia::render('User/Index', [
             'users' => $query->paginate(15)->withQueryString(),
-            'filters' => ['search' => $request->query('search', '')],
+            'filters' => $filters,
             'canManage' => true,
         ]);
     }
@@ -79,8 +84,31 @@ class UserController extends Controller
         }
 
         $this->inventory->updateAudited($adminId, 'user.updated', $user, $data);
+        if (isset($data['password'])) {
+            $user->forceFill(['must_change_password' => false, 'password_reset_requested_at' => null])->save();
+        }
+        if ($user->is($request->user())) {
+            $request->user()->refresh();
+        }
 
         return $this->respond($request, $user->refresh(), 200, 'Akun pengguna '.$user->name.' berhasil diperbarui.');
+    }
+
+    /**
+     * Answer a forgotten password. The temporary password is returned once and is not kept anywhere readable.
+     */
+    public function temporaryPassword(Request $request, User $user, AccountPassword $passwords): JsonResponse
+    {
+        $adminId = $this->userId($request);
+        if ($user->id === $adminId) {
+            throw ValidationException::withMessages(['user' => 'Ganti kata sandi akun Anda sendiri lewat halaman Profil.']);
+        }
+        if (! $user->aktif) {
+            throw ValidationException::withMessages(['user' => 'Akun ini nonaktif. Aktifkan dulu sebelum memberi kata sandi.']);
+        }
+
+        return response()->json(['password' => $passwords->issueTemporary($user, $adminId)])
+            ->header('Cache-Control', 'no-store');
     }
 
     public function toggleActive(Request $request, User $user): JsonResponse|RedirectResponse

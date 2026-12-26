@@ -5,6 +5,7 @@ namespace App\Http\Controllers;
 use App\Models\MasterBarang;
 use App\Services\InventoryPresenter;
 use App\Services\InventoryService;
+use App\Services\Spreadsheet;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
@@ -87,50 +88,31 @@ class BarangController extends Controller
         return $this->respond($request, $barang->refresh(), 200, 'Status operasional peralatan '.$barang->nama_barang.' berhasil dinonaktifkan.');
     }
 
-    public function export(Request $request): StreamedResponse
+    public function export(Request $request, Spreadsheet $spreadsheet): StreamedResponse
     {
         $this->userId($request);
-        $filename = 'rekap-master-barang-'.date('Ymd-His').'.csv';
+        $items = MasterBarang::filter($this->filters($request))->orderBy('kode_barang', 'asc')->lazy(250);
 
-        $query = MasterBarang::filter($this->filters($request))->orderBy('kode_barang', 'asc');
-
-        return response()->streamDownload(function () use ($query) {
-            $handle = fopen('php://output', 'w');
-            fprintf($handle, chr(0xEF).chr(0xBB).chr(0xBF));
-            fputcsv($handle, [
-                'No', 'Kode Barang', 'Nama Barang', 'Part Number', 'Kategori', 'Satuan',
-                'Stok Ready', 'Stok Repair', 'Stok Scrap', 'Total Stok Fisik', 'Batas Minimum Stok',
-                'Status Stok', 'Lokasi Rak', 'Spesifikasi', 'Status Aktif',
-            ]);
-
-            $no = 1;
-            $query->chunk(250, function ($records) use ($handle, &$no) {
-                foreach ($records as $r) {
-                    $total = $r->stok_ready + $r->stok_repair + $r->stok_scrap;
-                    $statusStok = $r->stok_ready <= $r->min_stok ? 'KRITIS / MENIPIS' : 'AMAN';
-                    fputcsv($handle, [
-                        $no++,
-                        $r->kode_barang,
-                        $r->nama_barang,
-                        $r->part_number ?: '-',
-                        $r->kategori ?: 'General',
-                        $r->satuan,
-                        $r->stok_ready,
-                        $r->stok_repair,
-                        $r->stok_scrap,
-                        $total,
-                        $r->min_stok,
-                        $statusStok,
-                        $r->lokasi_rak ?: 'Gudang Utama',
-                        $r->spesifikasi ?: '-',
-                        $r->aktif ? 'AKTIF' : 'NONAKTIF',
-                    ]);
-                }
-            });
-            fclose($handle);
-        }, $filename, [
-            'Content-Type' => 'text/csv; charset=UTF-8',
-            'Content-Disposition' => "attachment; filename=\"{$filename}\"",
-        ]);
+        return $spreadsheet->download('rekap-master-barang', [
+            'No', 'Kode Barang', 'Nama Barang', 'Part Number', 'Kategori', 'Satuan',
+            'Stok Ready', 'Stok Repair', 'Stok Scrap', 'Total Stok Fisik', 'Batas Minimum Stok',
+            'Status Stok', 'Lokasi Rak', 'Spesifikasi', 'Status Aktif',
+        ], $items->map(fn (MasterBarang $r, int $index) => [
+            $index + 1,
+            $r->kode_barang,
+            $r->nama_barang,
+            $r->part_number ?: '-',
+            $r->kategori ?: 'General',
+            $r->satuan,
+            $r->stok_ready,
+            $r->stok_repair,
+            $r->stok_scrap,
+            $r->stok_ready + $r->stok_repair + $r->stok_scrap,
+            $r->min_stok,
+            $r->stok_ready <= $r->min_stok ? 'KRITIS / MENIPIS' : 'AMAN',
+            $r->lokasi_rak ?: 'Gudang Utama',
+            $r->spesifikasi ?: '-',
+            $r->aktif ? 'AKTIF' : 'NONAKTIF',
+        ]));
     }
 }

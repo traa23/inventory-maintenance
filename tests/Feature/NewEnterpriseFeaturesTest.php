@@ -57,22 +57,22 @@ class NewEnterpriseFeaturesTest extends TestCase
         return compact('user', 'pic', 'tech', 'broken', 'replacement');
     }
 
-    public function test_export_penukaran_wo_and_barang_as_csv(): void
+    public function test_export_penukaran_wo_and_barang_as_excel(): void
     {
         $f = $this->fixtures();
         $this->actingAs($f['user']);
 
         $res1 = $this->get('/admin/penukaran/export');
         $res1->assertOk();
-        $this->assertStringContainsString('text/csv', $res1->headers->get('Content-Type'));
+        $this->assertStringContainsString('spreadsheetml.sheet', $res1->headers->get('Content-Type'));
 
         $res2 = $this->get('/admin/wo/export');
         $res2->assertOk();
-        $this->assertStringContainsString('text/csv', $res2->headers->get('Content-Type'));
+        $this->assertStringContainsString('spreadsheetml.sheet', $res2->headers->get('Content-Type'));
 
         $res3 = $this->get('/admin/barang/export');
         $res3->assertOk();
-        $this->assertStringContainsString('text/csv', $res3->headers->get('Content-Type'));
+        $this->assertStringContainsString('spreadsheetml.sheet', $res3->headers->get('Content-Type'));
     }
 
     public function test_reversal_exchange_transaction_restores_stock(): void
@@ -184,7 +184,7 @@ class NewEnterpriseFeaturesTest extends TestCase
 
         $res = $this->get('/admin/laporan/export?type=penukaran&start_date='.now()->subDays(7)->format('Y-m-d').'&end_date='.now()->format('Y-m-d'));
         $res->assertOk();
-        $this->assertStringContainsString('text/csv', $res->headers->get('Content-Type'));
+        $this->assertStringContainsString('spreadsheetml.sheet', $res->headers->get('Content-Type'));
     }
 
     public function test_user_can_update_profile_and_password(): void

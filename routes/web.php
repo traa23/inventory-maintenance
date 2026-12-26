@@ -2,8 +2,11 @@
 
 use App\Http\Controllers\AuditController;
 use App\Http\Controllers\Auth\AuthenticatedSessionController;
+use App\Http\Controllers\Auth\PasswordChangeController;
+use App\Http\Controllers\Auth\PasswordRequestController;
 use App\Http\Controllers\BackupController;
 use App\Http\Controllers\BarangController;
+use App\Http\Controllers\BarangImportController;
 use App\Http\Controllers\DashboardController;
 use App\Http\Controllers\DocumentController;
 use App\Http\Controllers\PenukaranController;
@@ -26,13 +29,24 @@ Route::middleware(HandleInertiaRequests::class)->group(function (): void {
     Route::middleware('guest')->group(function (): void {
         Route::get('/login', [AuthenticatedSessionController::class, 'create'])->name('login');
         Route::post('/login', [AuthenticatedSessionController::class, 'store'])->name('login.store');
+        Route::get('/lupa-password', [PasswordRequestController::class, 'create'])->name('password.request');
+        Route::post('/lupa-password', [PasswordRequestController::class, 'store'])->name('password.request.store')->middleware('throttle:5,1');
     });
 
-    Route::middleware(['auth', 'active', RunDailyBackup::class])->group(function (): void {
+    Route::middleware(['auth', 'auth.session', 'active', 'password.changed', RunDailyBackup::class])->group(function (): void {
         Route::post('/logout', [AuthenticatedSessionController::class, 'destroy'])->name('logout');
+        Route::get('/ganti-password', [PasswordChangeController::class, 'edit'])->name('password.change');
+        Route::put('/ganti-password', [PasswordChangeController::class, 'update'])->name('password.change.update');
 
         Route::get('/admin', [DashboardController::class, 'index'])->name('dashboard');
         Route::get('/admin/barang/export', [BarangController::class, 'export'])->name('barang.export')->middleware('can:manage-inventory');
+        Route::prefix('/admin/barang/import')->name('barang.import')->middleware('can:manage-inventory')->group(function (): void {
+            Route::get('/', [BarangImportController::class, 'show']);
+            Route::get('/template', [BarangImportController::class, 'template'])->name('.template');
+            Route::post('/', [BarangImportController::class, 'upload'])->name('.upload');
+            Route::post('/save', [BarangImportController::class, 'save'])->name('.save');
+            Route::delete('/', [BarangImportController::class, 'destroy'])->name('.delete');
+        });
         Route::get('/admin/barang', [BarangController::class, 'index'])->name('barang.index');
         Route::get('/admin/barang/{barang}/kartu-stok', [StockCardController::class, 'show'])->name('barang.stock-card');
         Route::get('/admin/barang/{barang}/kartu-stok/export', [StockCardController::class, 'export'])->name('barang.stock-card.export')->middleware('can:manage-inventory');
@@ -67,6 +81,7 @@ Route::middleware(HandleInertiaRequests::class)->group(function (): void {
             Route::get('/admin/users', [UserController::class, 'index'])->name('users.index');
             Route::post('/admin/users', [UserController::class, 'store'])->name('users.store');
             Route::put('/admin/users/{user}', [UserController::class, 'update'])->name('users.update');
+            Route::post('/admin/users/{user}/temporary-password', [UserController::class, 'temporaryPassword'])->name('users.temporary-password');
             Route::delete('/admin/users/{user}', [UserController::class, 'toggleActive'])->name('users.delete');
         });
 

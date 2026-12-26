@@ -189,6 +189,8 @@ return [
     */
 
     'attributes' => [
+        'file' => 'file',
+        'fingerprint' => 'pratinjau',
         'aktif' => 'status aktif',
         'alasan' => 'alasan',
         'current_password' => 'kata sandi saat ini',

@@ -1,5 +1,5 @@
-import React, { useEffect, useState } from "react";
-import { router, useForm } from "@inertiajs/react";
+import React, { useState } from "react";
+import { Link, router, useForm } from "@inertiajs/react";
 import { Plus } from "lucide-react";
 import {
     Badge,
@@ -28,13 +28,20 @@ import {
 } from "@/components/ui";
 import { confirmAction } from "@/components/shared/ConfirmDialog";
 import { Workspace } from "@/components/layout/Workspace";
+import { TemporaryPasswordDialog } from "@/components/user/TemporaryPasswordDialog";
+import { useListFilters } from "@/hooks/use-list-filters";
 import { Empty } from "@/components/shared/Empty";
 import { Pagination } from "@/components/shared/Pagination";
 import { SearchBox } from "@/components/shared/SearchBox";
-import { rows } from "@/lib/format";
+import { fmtDate, rows } from "@/lib/format";
+import { urls } from "@/lib/urls";
 
 export default function UserIndex({ users = [], filters = {}, canManage = true, auth = {} }) {
-    const [search, setSearch] = useState(filters.search || "");
+    const [filter, setFilter] = useListFilters(urls.users, {
+        search: filters.search || "",
+        status: filters.status || "",
+    });
+    const [resetting, setResetting] = useState(null);
     const [createOpen, setCreateOpen] = useState(false);
     const [editOpen, setEditOpen] = useState(false);
     const [selectedUser, setSelectedUser] = useState(null);
@@ -56,19 +63,6 @@ export default function UserIndex({ users = [], filters = {}, canManage = true, 
         departemen: "",
         aktif: true,
     });
-
-    useEffect(() => {
-        const timer = setTimeout(() => {
-            if (search !== (filters.search || "")) {
-                router.get("/admin/users", search ? { search } : {}, {
-                    preserveState: true,
-                    replace: true,
-                });
-            }
-        }, 350);
-
-        return () => clearTimeout(timer);
-    }, [search, filters.search]);
 
     const handleCreate = (e) => {
         e.preventDefault();
@@ -140,7 +134,7 @@ export default function UserIndex({ users = [], filters = {}, canManage = true, 
             title="Kelola Pengguna"
             description="Manajemen akun personel, hak akses peran operasional, dan status aktif staf inventaris."
             breadcrumbs={[{ label: "Keamanan & Pengaturan" }, { label: "Kelola Pengguna" }]}
-            autoReload={!createOpen && !editOpen}
+            autoReload={!createOpen && !editOpen && !resetting}
             actions={
                 canManage && (
                     <Button onClick={() => setCreateOpen(true)} className="gap-1.5 font-medium shadow-xs">
@@ -153,8 +147,8 @@ export default function UserIndex({ users = [], filters = {}, canManage = true, 
             <Card className="border-border shadow-xs">
                 <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between p-4 border-b border-border">
                     <SearchBox
-                        value={search}
-                        onChange={setSearch}
+                        value={filter.search}
+                        onChange={(search) => setFilter({ search })}
                         placeholder="Cari nama, email, atau departemen..."
                         className="sm:w-80"
                     />
@@ -162,6 +156,15 @@ export default function UserIndex({ users = [], filters = {}, canManage = true, 
                         Total: <strong className="text-foreground">{users.total ?? userList.length}</strong> pengguna
                     </div>
                 </div>
+
+                {filter.status === "lupa-sandi" && (
+                    <div className="flex flex-wrap items-center justify-between gap-2 border-b border-border bg-muted/30 px-4 py-2.5 text-xs text-muted-foreground">
+                        Hanya menampilkan pengguna yang lupa kata sandi.
+                        <Link href={urls.users} className="font-medium text-foreground hover:underline">
+                            Tampilkan semua
+                        </Link>
+                    </div>
+                )}
 
                 <CardContent className="p-0">
                     <div className="overflow-x-auto">
@@ -183,7 +186,7 @@ export default function UserIndex({ users = [], filters = {}, canManage = true, 
                                         <TableCell colSpan={7} className="h-48 text-center">
                                             <Empty
                                                 title="Tidak ada data pengguna"
-                                                description={search ? "Coba gunakan kata kunci pencarian yang lain." : "Belum ada akun pengguna terdaftar."}
+                                                description={filter.search ? "Coba gunakan kata kunci pencarian yang lain." : "Belum ada akun pengguna terdaftar."}
                                             />
                                         </TableCell>
                                     </TableRow>
@@ -201,6 +204,12 @@ export default function UserIndex({ users = [], filters = {}, canManage = true, 
                                                         <span className="text-xs text-muted-foreground font-normal">(Anda)</span>
                                                     )}
                                                 </div>
+                                                {u.password_reset_requested_at && Boolean(u.aktif) && (
+                                                    <div className="mt-1 whitespace-nowrap text-xs font-normal text-muted-foreground">
+                                                        <Badge variant="warning">Lupa kata sandi</Badge>
+                                                        <p className="mt-1">{fmtDate(u.password_reset_requested_at)}</p>
+                                                    </div>
+                                                )}
                                             </TableCell>
                                             <TableCell className="font-mono text-xs text-muted-foreground">{u.email}</TableCell>
                                             <TableCell className="text-sm text-foreground">{getRoleLabel(u.role)}</TableCell>
@@ -222,6 +231,16 @@ export default function UserIndex({ users = [], filters = {}, canManage = true, 
                                                         >
                                                             Edit
                                                         </Button>
+                                                        {auth?.user?.id !== u.id && Boolean(u.aktif) && (
+                                                            <Button
+                                                                size="xs"
+                                                                variant="outline"
+                                                                onClick={() => setResetting(u)}
+                                                                className="h-7 px-2.5 text-xs font-normal"
+                                                            >
+                                                                Reset Sandi
+                                                            </Button>
+                                                        )}
                                                         {auth?.user?.id !== u.id && (
                                                             <Button
                                                                 size="xs"
@@ -247,6 +266,8 @@ export default function UserIndex({ users = [], filters = {}, canManage = true, 
                     </div>
                 </CardContent>
             </Card>
+
+            {resetting && <TemporaryPasswordDialog user={resetting} onClose={() => setResetting(null)} />}
 
             {/* DIALOG TAMBAH PENGGUNA */}
             <Dialog open={createOpen} onOpenChange={setCreateOpen}>

@@ -5,7 +5,7 @@ namespace App\Http\Controllers;
 use App\Models\StockAdjustment;
 use App\Models\TransaksiPenukaran;
 use App\Models\WorkOrder;
-use Carbon\Carbon;
+use App\Services\Spreadsheet;
 use Illuminate\Http\Request;
 use Inertia\Inertia;
 use Inertia\Response;
@@ -93,34 +93,25 @@ class ReportController extends Controller
         ]);
     }
 
-    public function export(Request $request): StreamedResponse
+    public function export(Request $request, Spreadsheet $spreadsheet): StreamedResponse
     {
         $this->userId($request);
-        $type = $request->query('type', 'penukaran');
-        $start = $request->query('start_date', now()->startOfMonth()->format('Y-m-d')).' 00:00:00';
-        $end = $request->query('end_date', now()->format('Y-m-d')).' 23:59:59';
+        $start = $request->query('start_date', now()->startOfMonth()->format('Y-m-d'));
+        $end = $request->query('end_date', now()->format('Y-m-d'));
+        $period = [$start.' 00:00:00', $end.' 23:59:59'];
 
-        $filename = 'rekap_'.$type.'_'.now()->format('Ymd_His').'.csv';
-
-        return response()->streamDownload(function () use ($type, $start, $end) {
-            $handle = fopen('php://output', 'w');
-            fwrite($handle, "\xEF\xBB\xBF");
-
-            if ($type === 'penukaran') {
-                fputcsv($handle, ['LAPORAN REKAPITULASI PENUKARAN BARANG - PT BESMINDO MATERI SEWATAMA']);
-                fputcsv($handle, ['Periode:', $start, 's/d', $end]);
-                fputcsv($handle, []);
-                fputcsv($handle, ['NO TRANSAKSI', 'TANGGAL', 'BARANG RUSAK', 'BARANG PENGGANTI', 'JUMLAH', 'STATUS AWAL', 'PIC LAPANGAN', 'DEPARTEMEN', 'STATUS REVERSAL', 'PETUGAS GUDANG']);
-
-                $records = TransaksiPenukaran::with(['masterBarang', 'barangPengganti', 'picLapangan', 'dibuatOleh'])
-                    ->whereBetween('diterima_at', [$start, $end])
+        [$name, $title, $headings, $rows] = match ($request->query('type', 'penukaran')) {
+            'penukaran' => [
+                'laporan-penukaran',
+                'Laporan Rekapitulasi Penukaran Barang',
+                ['No Transaksi', 'Tanggal', 'Barang Rusak', 'Barang Pengganti', 'Jumlah', 'Status Awal', 'PIC Lapangan', 'Departemen', 'Status Reversal', 'Petugas Gudang'],
+                TransaksiPenukaran::with(['masterBarang', 'barangPengganti', 'picLapangan', 'dibuatOleh'])
+                    ->whereBetween('diterima_at', $period)
                     ->latest('diterima_at')
-                    ->get();
-
-                foreach ($records as $r) {
-                    fputcsv($handle, [
+                    ->get()
+                    ->map(fn (TransaksiPenukaran $r) => [
                         $r->nomor_transaksi,
-                        $r->diterima_at ? Carbon::parse($r->diterima_at)->format('Y-m-d H:i') : '-',
+                        $r->diterima_at,
                         $r->masterBarang?->nama_barang ?? '-',
                         $r->barangPengganti?->nama_barang ?? '-',
                         $r->jumlah,
@@ -129,61 +120,42 @@ class ReportController extends Controller
                         $r->picLapangan?->departemen ?? '-',
                         $r->is_reversed ? 'DIBATALKAN' : 'AKTIF',
                         $r->dibuatOleh?->name ?? 'Sistem',
-                    ]);
-                }
-            } elseif ($type === 'wo') {
-                fputcsv($handle, ['LAPORAN REKAPITULASI WORK ORDER MAINTENANCE - PT BESMINDO MATERI SEWATAMA']);
-                fputcsv($handle, ['Periode:', $start, 's/d', $end]);
-                fputcsv($handle, []);
-                fputcsv($handle, ['NO WO', 'TANGGAL DIBUAT', 'BARANG', 'TEKNISI', 'STATUS', 'DETAIL KERUSAKAN', 'HASIL PERBAIKAN', 'TANGGAL SELESAI']);
-
-                $records = WorkOrder::with(['masterBarang', 'teknisi'])
-                    ->whereBetween('dibuat_at', [$start, $end])
+                    ]),
+            ],
+            'wo' => [
+                'laporan-work-order',
+                'Laporan Rekapitulasi Work Order Maintenance',
+                ['No WO', 'Tanggal Dibuat', 'Barang', 'Teknisi', 'Status', 'Detail Kerusakan', 'Hasil Perbaikan', 'Tanggal Selesai'],
+                WorkOrder::with(['masterBarang', 'teknisi'])
+                    ->whereBetween('dibuat_at', $period)
                     ->latest('dibuat_at')
-                    ->get();
-
-                foreach ($records as $r) {
-                    fputcsv($handle, [
+                    ->get()
+                    ->map(fn (WorkOrder $r) => [
                         $r->nomor_wo,
-                        $r->dibuat_at ? Carbon::parse($r->dibuat_at)->format('Y-m-d H:i') : '-',
+                        $r->dibuat_at,
                         $r->masterBarang?->nama_barang ?? '-',
                         $r->nama_teknisi ?? $r->teknisi?->nama ?? '-',
                         strtoupper($r->status),
                         $r->detail_kerusakan ?? '-',
                         $r->rincian_perbaikan ?? '-',
-                        $r->ditutup_at ? Carbon::parse($r->ditutup_at)->format('Y-m-d H:i') : '-',
-                    ]);
-                }
-            } else {
-                fputcsv($handle, ['LAPORAN REKAPITULASI PENYESUAIAN STOK & OPNAME - PT BESMINDO MATERI SEWATAMA']);
-                fputcsv($handle, ['Periode:', $start, 's/d', $end]);
-                fputcsv($handle, []);
-                fputcsv($handle, ['ID', 'WAKTU', 'KODE BARANG', 'NAMA BARANG', 'JENIS PENYESUAIAN', 'STOK SEBELUM', 'STOK SESUDAH', 'SELISIH', 'PETUGAS', 'ALASAN']);
-
-                $records = StockAdjustment::with(['barang', 'user'])
-                    ->whereBetween('created_at', [$start, $end])
+                        $r->ditutup_at,
+                    ]),
+            ],
+            default => [
+                'laporan-penyesuaian-stok',
+                'Laporan Rekapitulasi Penyesuaian Stok & Opname',
+                StockAdjustment::EXPORT_HEADINGS,
+                StockAdjustment::with(['barang', 'user'])
+                    ->whereBetween('created_at', $period)
                     ->latest()
-                    ->get();
+                    ->get()
+                    ->map->exportRow(),
+            ],
+        };
 
-                foreach ($records as $r) {
-                    fputcsv($handle, [
-                        $r->id,
-                        $r->created_at->format('Y-m-d H:i'),
-                        $r->barang?->kode_barang ?? '-',
-                        $r->barang?->nama_barang ?? '-',
-                        strtoupper($r->jenis_penyesuaian),
-                        $r->stok_sebelum,
-                        $r->stok_sesudah,
-                        ($r->selisih > 0 ? '+'.$r->selisih : $r->selisih),
-                        $r->user?->name ?? 'Sistem',
-                        $r->alasan,
-                    ]);
-                }
-            }
-
-            fclose($handle);
-        }, $filename, [
-            'Content-Type' => 'text/csv; charset=UTF-8',
+        return $spreadsheet->download($name, $headings, $rows, intro: [
+            [$title.' - PT Besmindo Materi Sewatama'],
+            ["Periode: {$start} s/d {$end}"],
         ]);
     }
 }

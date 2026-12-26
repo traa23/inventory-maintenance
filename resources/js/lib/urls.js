@@ -12,4 +12,5 @@ export const urls = {
     laporan: "/admin/laporan",
     profile: "/admin/profile",
     backup: "/admin/backup",
+    users: "/admin/users",
 };

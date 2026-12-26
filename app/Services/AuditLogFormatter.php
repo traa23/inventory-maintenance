@@ -42,6 +42,7 @@ class AuditLogFormatter
         'user.updated' => 'Ubah Pengguna',
         'user.activated' => 'Aktifkan Pengguna',
         'user.deactivated' => 'Nonaktifkan Pengguna',
+        'user.password_reset' => 'Beri Kata Sandi Sementara',
         'profile.updated' => 'Ubah Profil',
         'profile.password_changed' => 'Ganti Kata Sandi',
         'database.imported' => 'Impor Data Awal',
@@ -61,6 +62,7 @@ class AuditLogFormatter
         'user.deactivated' => 'Status: Aktif → Nonaktif',
         'user.activated' => 'Status: Nonaktif → Aktif',
         'profile.password_changed' => 'Kata sandi akun diganti',
+        'user.password_reset' => 'Kata sandi sementara dibuat, wajib diganti saat masuk',
     ];
 
     /** @var array<class-string, array{label: string, name: string|null}> */

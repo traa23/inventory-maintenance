@@ -5,6 +5,7 @@ namespace App\Http\Controllers;
 use App\Models\MasterBarang;
 use App\Models\StockIn;
 use App\Services\InventoryService;
+use App\Services\Spreadsheet;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
@@ -71,22 +72,17 @@ class StockInController extends Controller
         return $this->respond($request, $cancelled, 200, "{$cancelled->barang->nama_barang} dari {$cancelled->nomor_masuk} dibatalkan dan stoknya sudah dikurangi kembali.");
     }
 
-    public function export(Request $request): StreamedResponse
+    public function export(Request $request, Spreadsheet $spreadsheet): StreamedResponse
     {
-        $query = StockIn::with(['barang', 'user'])->filter($this->filters($request))->latest('id');
+        $records = StockIn::with(['barang', 'user'])->filter($this->filters($request))->latest('id')->lazy(250);
 
-        return response()->streamDownload(function () use ($query) {
-            $handle = fopen('php://output', 'w');
-            fwrite($handle, "\xEF\xBB\xBF");
-            fputcsv($handle, ['NOMOR', 'TANGGAL MASUK', 'KODE BARANG', 'NAMA BARANG', 'JUMLAH', 'SATUAN', 'PEMASOK', 'NOMOR DOKUMEN', 'KETERANGAN', 'PETUGAS', 'STATUS', 'ALASAN BATAL']);
-            foreach ($query->lazy(250) as $row) {
-                fputcsv($handle, [
-                    $row->nomor_masuk, $row->tanggal_masuk->format('Y-m-d'), $row->barang->kode_barang, $row->barang->nama_barang,
-                    $row->jumlah, $row->barang->satuan, $row->pemasok ?: '-', $row->nomor_dokumen ?: '-', $row->keterangan ?: '-',
-                    $row->user->name, $row->dibatalkan_at ? 'DIBATALKAN' : 'AKTIF', $row->alasan_batal ?: '-',
-                ]);
-            }
-            fclose($handle);
-        }, 'rekap-barang-masuk-'.now()->format('Ymd-His').'.csv', ['Content-Type' => 'text/csv; charset=UTF-8']);
+        return $spreadsheet->download('rekap-barang-masuk', [
+            'Nomor', 'Tanggal Masuk', 'Kode Barang', 'Nama Barang', 'Jumlah', 'Satuan',
+            'Pemasok', 'Nomor Dokumen', 'Keterangan', 'Petugas', 'Status', 'Alasan Batal',
+        ], $records->map(fn (StockIn $r) => [
+            $r->nomor_masuk, $r->tanggal_masuk, $r->barang->kode_barang, $r->barang->nama_barang,
+            $r->jumlah, $r->barang->satuan, $r->pemasok ?: '-', $r->nomor_dokumen ?: '-', $r->keterangan ?: '-',
+            $r->user->name, $r->dibatalkan_at ? 'DIBATALKAN' : 'AKTIF', $r->alasan_batal ?: '-',
+        ]));
     }
 }

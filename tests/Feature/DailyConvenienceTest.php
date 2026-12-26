@@ -15,11 +15,12 @@ use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Route;
 use Inertia\Testing\AssertableInertia;
 use PHPUnit\Framework\Attributes\DataProvider;
+use Tests\ReadsSpreadsheets;
 use Tests\TestCase;
 
 class DailyConvenienceTest extends TestCase
 {
-    use RefreshDatabase;
+    use ReadsSpreadsheets, RefreshDatabase;
 
     private function admin(): User
     {
@@ -145,9 +146,9 @@ class DailyConvenienceTest extends TestCase
             ->has('penukaran.data', 1)->where('penukaran.data.0.id', $november->id)->where('filters.end_date', '2026-11-30'));
         $this->get('/admin/audit'.$query)->assertInertia(fn (AssertableInertia $page) => $page->has('activities.data', 2));
 
-        $csv = $this->get('/admin/penukaran/export'.$query)->assertOk()->streamedContent();
-        $this->assertStringContainsString('TRX-202611-0001', $csv);
-        $this->assertStringNotContainsString('TRX-202612-0001', $csv);
+        $sheet = $this->sheetText($this->get('/admin/penukaran/export'.$query));
+        $this->assertStringContainsString('TRX-202611-0001', $sheet);
+        $this->assertStringNotContainsString('TRX-202612-0001', $sheet);
 
         $this->getJson('/admin/penukaran?start_date=kemarin')->assertJsonValidationErrorFor('start_date');
     }
@@ -172,9 +173,9 @@ class DailyConvenienceTest extends TestCase
                 ->has('barang.data', 1)->where('barang.data.0.kode_barang', 'BRG-AKTIF'));
         }
 
-        $csv = $this->get('/admin/barang/export?status=nonaktif')->assertOk()->streamedContent();
-        $this->assertStringContainsString('BRG-MATI', $csv);
-        $this->assertStringNotContainsString('BRG-AKTIF', $csv);
+        $sheet = $this->sheetText($this->get('/admin/barang/export?status=nonaktif'));
+        $this->assertStringContainsString('BRG-MATI', $sheet);
+        $this->assertStringNotContainsString('BRG-AKTIF', $sheet);
     }
 
     #[DataProvider('errorPages')]

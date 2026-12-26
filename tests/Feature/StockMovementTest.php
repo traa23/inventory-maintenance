@@ -13,11 +13,12 @@ use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Carbon;
 use Inertia\Testing\AssertableInertia;
 use PHPUnit\Framework\Attributes\DataProvider;
+use Tests\ReadsSpreadsheets;
 use Tests\TestCase;
 
 class StockMovementTest extends TestCase
 {
-    use RefreshDatabase;
+    use ReadsSpreadsheets, RefreshDatabase;
 
     private function user(string $role = 'admin'): User
     {
@@ -173,9 +174,9 @@ class StockMovementTest extends TestCase
             ->has('movements.data', 1)->where('movements.data.0.sisa', 11)
             ->where('summary', ['awal' => 15, 'masuk' => 0, 'keluar' => 4, 'akhir' => 11]));
 
-        $csv = $this->get($url.'/export?end_date=2026-11-30')->assertOk()->streamedContent();
-        $this->assertStringContainsString('BM-202611-0001', $csv);
-        $this->assertStringNotContainsString('Hitung fisik', $csv);
+        $sheet = $this->sheetText($this->get($url.'/export?end_date=2026-11-30'));
+        $this->assertStringContainsString('BM-202611-0001', $sheet);
+        $this->assertStringNotContainsString('Hitung fisik', $sheet);
     }
 
     public function test_the_bell_counts_match_the_lists_it_opens(): void

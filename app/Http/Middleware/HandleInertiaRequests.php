@@ -3,6 +3,7 @@
 namespace App\Http\Middleware;
 
 use App\Models\MasterBarang;
+use App\Models\User;
 use App\Models\WorkOrder;
 use Illuminate\Http\Request;
 use Inertia\Middleware;
@@ -47,6 +48,9 @@ class HandleInertiaRequests extends Middleware
             'attention' => fn () => $request->user()?->aktif ? [
                 'low_stock' => MasterBarang::query()->lowStock()->count(),
                 'overdue_wo' => WorkOrder::query()->overdue()->count(),
+                ...$request->user()->isSuperAdmin()
+                    ? ['password_requests' => User::where('aktif', true)->whereNotNull('password_reset_requested_at')->count()]
+                    : [],
             ] : null,
             'flash' => [
                 'success' => $request->session()->get('success'),
