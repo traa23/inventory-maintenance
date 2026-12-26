@@ -237,7 +237,7 @@ export default function PenukaranCreate({
                                         className="h-6 gap-1 px-2 text-[11px]"
                                     >
                                         <QrCode className="size-3" />
-                                        Scan Barcode
+                                        Scan QR
                                     </Button>
                                 </div>
                                 <SearchableSelect
@@ -268,7 +268,7 @@ export default function PenukaranCreate({
                                         className="h-6 gap-1 px-2 text-[11px]"
                                     >
                                         <QrCode className="size-3" />
-                                        Scan Barcode
+                                        Scan QR
                                     </Button>
                                 </div>
                                 <SearchableSelect
