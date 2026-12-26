@@ -28,3 +28,7 @@ _ide_helper.php
 Homestead.json
 Homestead.yaml
 Thumbs.db
+
+# Dump database berisi email dan hash password
+/database.sql
+/public/*.sql

@@ -15,11 +15,17 @@ class TransaksiPenukaran extends Model
         'nomor_transaksi', 'master_barang_id', 'nama_pekerja_lapangan',
         'nomor_identitas_pekerja', 'jumlah', 'status_awal',
         'uraian_kerusakan', 'foto_before', 'created_by', 'diterima_at',
+        'replacement_barang_id', 'pic_lapangan_id',
+        'is_reversed', 'reversed_at', 'reversed_by', 'alasan_reversal',
     ];
 
     protected function casts(): array
     {
-        return ['diterima_at' => 'datetime'];
+        return [
+            'diterima_at' => 'datetime',
+            'reversed_at' => 'datetime',
+            'is_reversed' => 'boolean',
+        ];
     }
 
     public function masterBarang(): BelongsTo
@@ -35,5 +41,20 @@ class TransaksiPenukaran extends Model
     public function workOrder(): HasOne
     {
         return $this->hasOne(WorkOrder::class);
+    }
+
+    public function barangPengganti(): BelongsTo
+    {
+        return $this->belongsTo(MasterBarang::class, 'replacement_barang_id');
+    }
+
+    public function picLapangan(): BelongsTo
+    {
+        return $this->belongsTo(PicLapangan::class);
+    }
+
+    public function dibatalkanOleh(): BelongsTo
+    {
+        return $this->belongsTo(User::class, 'reversed_by');
     }
 }

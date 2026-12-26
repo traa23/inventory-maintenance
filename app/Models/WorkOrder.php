@@ -13,7 +13,7 @@ class WorkOrder extends Model
     protected $fillable = [
         'nomor_wo', 'transaksi_penukaran_id', 'master_barang_id',
         'nama_teknisi', 'status', 'detail_kerusakan', 'rincian_perbaikan',
-        'foto_after', 'dibuat_oleh', 'ditutup_oleh', 'dibuat_at', 'ditutup_at',
+        'foto_after', 'dibuat_oleh', 'ditutup_oleh', 'dibuat_at', 'ditutup_at', 'teknisi_id',
     ];
 
     protected function casts(): array
@@ -39,5 +39,10 @@ class WorkOrder extends Model
     public function ditutupOleh(): BelongsTo
     {
         return $this->belongsTo(User::class, 'ditutup_oleh');
+    }
+
+    public function teknisi(): BelongsTo
+    {
+        return $this->belongsTo(Teknisi::class);
     }
 }

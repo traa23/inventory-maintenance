@@ -11,13 +11,20 @@ class MasterBarang extends Model
     use HasFactory;
 
     protected $fillable = [
-        'kode_barang', 'nama_barang', 'kategori', 'satuan',
-        'stok_ready', 'stok_repair', 'stok_scrap', 'spesifikasi', 'aktif',
+        'kode_barang', 'nama_barang', 'part_number', 'kategori_id', 'kategori',
+        'satuan', 'stok_ready', 'stok_repair', 'stok_scrap', 'min_stok',
+        'lokasi_rak', 'spesifikasi', 'aktif',
     ];
 
     protected function casts(): array
     {
-        return ['aktif' => 'boolean'];
+        return [
+            'aktif' => 'boolean',
+            'stok_ready' => 'integer',
+            'stok_repair' => 'integer',
+            'stok_scrap' => 'integer',
+            'min_stok' => 'integer',
+        ];
     }
 
     public function transaksiPenukarans(): HasMany
@@ -28,5 +35,10 @@ class MasterBarang extends Model
     public function workOrders(): HasMany
     {
         return $this->hasMany(WorkOrder::class);
+    }
+
+    public function stockAdjustments(): HasMany
+    {
+        return $this->hasMany(StockAdjustment::class);
     }
 }
