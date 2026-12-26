@@ -4,11 +4,13 @@ namespace App\Services;
 
 use App\Models\MasterBarang;
 use App\Models\StockAdjustment;
+use App\Models\StockIn;
 use App\Models\Teknisi;
 use App\Models\TransaksiPenukaran;
 use App\Models\WorkOrder;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Support\Carbon;
+use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Validation\ValidationException;
 
@@ -366,6 +368,90 @@ class InventoryService
 
             return $adjustment;
         }, 3);
+    }
+
+    /**
+     * Add the items of one delivery to the ready stock, under one shared number.
+     *
+     * @param  array{tanggal_masuk: string, pemasok?: ?string, nomor_dokumen?: ?string, keterangan?: ?string, items: list<array{master_barang_id: int, jumlah: int}>}  $data
+     * @return Collection<int, StockIn>
+     */
+    public function receiveStock(array $data, int $userId): Collection
+    {
+        return $this->numbers->reserve(fn () => DB::transaction(function () use ($data, $userId) {
+            $items = MasterBarang::query()->whereKey(array_column($data['items'], 'master_barang_id'))
+                ->orderBy('id')->lockForUpdate()->get()->keyBy('id');
+            $number = $this->numbers->stockIn();
+
+            return collect($data['items'])->map(function (array $line, int $index) use ($data, $items, $number, $userId) {
+                $barang = $items[$line['master_barang_id']];
+                if (! $barang->aktif) {
+                    throw ValidationException::withMessages([
+                        "items.$index.master_barang_id" => 'Barang ini berstatus nonaktif. Aktifkan dulu di Master Barang.',
+                    ]);
+                }
+
+                $before = $barang->stok_ready;
+                $barang->increment('stok_ready', $line['jumlah']);
+                $stockIn = StockIn::create([
+                    'nomor_masuk' => $number,
+                    'master_barang_id' => $barang->id,
+                    'user_id' => $userId,
+                    'jumlah' => $line['jumlah'],
+                    'tanggal_masuk' => $data['tanggal_masuk'],
+                    'pemasok' => $data['pemasok'] ?? null,
+                    'nomor_dokumen' => $data['nomor_dokumen'] ?? null,
+                    'keterangan' => $data['keterangan'] ?? null,
+                ]);
+                $this->auditStockIn($userId, 'stock_in.created', $stockIn, $barang, $before);
+
+                return $stockIn;
+            });
+        }, 3));
+    }
+
+    /**
+     * Take a delivered item back out of the ready stock because it was recorded by mistake.
+     */
+    public function cancelStockIn(StockIn $stockIn, string $alasan, int $userId): StockIn
+    {
+        return DB::transaction(function () use ($stockIn, $alasan, $userId) {
+            $record = StockIn::query()->whereKey($stockIn->id)->lockForUpdate()->firstOrFail();
+            if ($record->dibatalkan_at) {
+                throw ValidationException::withMessages(['alasan' => 'Barang masuk ini sudah dibatalkan sebelumnya.']);
+            }
+
+            $barang = MasterBarang::query()->whereKey($record->master_barang_id)->lockForUpdate()->firstOrFail();
+            if ($barang->stok_ready < $record->jumlah) {
+                throw ValidationException::withMessages([
+                    'alasan' => "Tidak dapat dibatalkan karena sebagian barangnya sudah keluar. Stok ready tinggal {$barang->stok_ready} {$barang->satuan}, sedangkan yang dicatat masuk {$record->jumlah} {$barang->satuan}.",
+                ]);
+            }
+
+            $before = $barang->stok_ready;
+            $barang->decrement('stok_ready', $record->jumlah);
+            $record->update(['dibatalkan_at' => now(), 'dibatalkan_oleh' => $userId, 'alasan_batal' => $alasan]);
+            $this->auditStockIn($userId, 'stock_in.cancelled', $record, $barang, $before, ['alasan' => $alasan]);
+
+            return $record;
+        }, 3);
+    }
+
+    /**
+     * @param  array<string, string>  $extra
+     */
+    private function auditStockIn(int $userId, string $action, StockIn $stockIn, MasterBarang $barang, int $before, array $extra = []): void
+    {
+        $this->audit($userId, $action, $stockIn, [
+            'kode_barang' => $barang->kode_barang,
+            'nama_barang' => $barang->nama_barang,
+            'jumlah' => $stockIn->jumlah,
+            'stok_sebelum' => $before,
+            'stok_sesudah' => $barang->stok_ready,
+            'pemasok' => $stockIn->pemasok,
+            'nomor_dokumen' => $stockIn->nomor_dokumen,
+            ...$extra,
+        ]);
     }
 
     /**

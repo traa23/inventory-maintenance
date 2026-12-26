@@ -7,6 +7,7 @@ import {
     FileBarChart,
     LayoutDashboard,
     Package,
+    PackagePlus,
     ShieldCheck,
     SlidersHorizontal,
     UserCog,
@@ -54,6 +55,11 @@ export const navGroups = [
                 title: "Work Order (WO)",
                 href: "/admin/wo",
                 icon: ClipboardCheck,
+            },
+            {
+                title: "Barang Masuk",
+                href: "/admin/barang-masuk",
+                icon: PackagePlus,
             },
             {
                 title: "Penyesuaian Stok",
@@ -167,7 +173,7 @@ export function AppSidebar(props) {
                                     const isActive =
                                         item.href === "/admin"
                                             ? currentUrl === item.href
-                                            : currentUrl.startsWith(item.href);
+                                            : `${currentUrl}/`.startsWith(`${item.href}/`);
 
                                     return (
                                         <SidebarMenuItem key={item.href}>

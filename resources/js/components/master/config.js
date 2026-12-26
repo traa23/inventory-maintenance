@@ -7,6 +7,7 @@ export const config = {
         desc: "Kelola katalog aset dan ketersediaan stok peralatan siap pakai.",
         endpoint: urls.barang,
         searchPlaceholder: "Cari kode, nama, part number, rak...",
+        extraStatuses: [{ value: "menipis", label: "Stok Menipis" }],
         key: "barang",
         columns: [
             ["kode_barang", "Kode Barang"],

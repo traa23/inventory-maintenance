@@ -33,11 +33,20 @@ class MasterBarang extends Model
     }
 
     /**
+     * Active items whose ready stock has reached the minimum.
+     */
+    public function scopeLowStock(Builder $query): void
+    {
+        $query->where('aktif', true)->whereColumn('stok_ready', '<=', 'min_stok');
+    }
+
+    /**
      * @param  array{search: string, status: string}  $filters
      */
     public function scopeFilter(Builder $query, array $filters): void
     {
-        $query->filterStatus($filters['status'])->when($filters['search'], fn (Builder $q, string $search) => $q->whereAny(
+        $filters['status'] === 'menipis' ? $query->lowStock() : $query->filterStatus($filters['status']);
+        $query->when($filters['search'], fn (Builder $q, string $search) => $q->whereAny(
             ['kode_barang', 'nama_barang', 'part_number', 'kategori', 'lokasi_rak', 'spesifikasi'], 'like', "%$search%",
         ));
     }

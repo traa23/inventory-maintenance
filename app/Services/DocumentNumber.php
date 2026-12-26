@@ -2,6 +2,7 @@
 
 namespace App\Services;
 
+use App\Models\StockIn;
 use App\Models\TransaksiPenukaran;
 use App\Models\WorkOrder;
 use Closure;
@@ -29,6 +30,11 @@ class DocumentNumber
     public function exchange(): string
     {
         return $this->next(TransaksiPenukaran::class, 'nomor_transaksi', 'TRX');
+    }
+
+    public function stockIn(): string
+    {
+        return $this->next(StockIn::class, 'nomor_masuk', 'BM');
     }
 
     public function workOrder(): string

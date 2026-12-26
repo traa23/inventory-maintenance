@@ -2,6 +2,8 @@
 
 namespace App\Http\Middleware;
 
+use App\Models\MasterBarang;
+use App\Models\WorkOrder;
 use Illuminate\Http\Request;
 use Inertia\Middleware;
 
@@ -42,6 +44,10 @@ class HandleInertiaRequests extends Middleware
                 'is_super_admin' => (bool) $request->user()?->isSuperAdmin(),
                 'can_manage_inventory' => (bool) $request->user()?->canManageInventory(),
             ],
+            'attention' => fn () => $request->user()?->aktif ? [
+                'low_stock' => MasterBarang::query()->lowStock()->count(),
+                'overdue_wo' => WorkOrder::query()->overdue()->count(),
+            ] : null,
             'flash' => [
                 'success' => $request->session()->get('success'),
                 'error' => $request->session()->get('error'),

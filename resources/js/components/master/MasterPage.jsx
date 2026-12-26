@@ -1,7 +1,8 @@
 import React, { useState } from "react";
-import { router } from "@inertiajs/react";
+import { Link, router } from "@inertiajs/react";
 import {
     FileSpreadsheet,
+    History,
     MoreHorizontal,
     Pencil,
     Plus,
@@ -128,6 +129,7 @@ export function MasterPage({
                                     { value: "semua", label: "Semua Status" },
                                     { value: "aktif", label: "Aktif" },
                                     { value: "nonaktif", label: "Nonaktif" },
+                                    ...(cfg.extraStatuses ?? []),
                                 ]}
                             />
                         </div>
@@ -188,6 +190,14 @@ export function MasterPage({
                                                             </p>
                                                         )}
                                                     </>
+                                                ) : key === "nama_barang" ? (
+                                                    <Link
+                                                        href={`${cfg.endpoint}/${item.id}/kartu-stok`}
+                                                        className="hover:underline"
+                                                        title="Lihat kartu stok"
+                                                    >
+                                                        {item.nama_barang}
+                                                    </Link>
                                                 ) : key === "min_stok" ? (
                                                     <span className="font-mono text-xs text-muted-foreground">{item.min_stok ?? 0}</span>
                                                 ) : (
@@ -240,6 +250,14 @@ export function MasterPage({
                                                             </Button>
                                                         </DropdownMenuTrigger>
                                                     <DropdownMenuContent align="end">
+                                                        {kind === "barang" && (
+                                                            <DropdownMenuItem asChild className="cursor-pointer">
+                                                                <Link href={`${cfg.endpoint}/${item.id}/kartu-stok`}>
+                                                                    <History className="mr-2 size-4 text-muted-foreground" />
+                                                                    <span>Kartu Stok</span>
+                                                                </Link>
+                                                            </DropdownMenuItem>
+                                                        )}
                                                         {kind === "barang" && (
                                                             <DropdownMenuItem
                                                                 onClick={() => setBarcodeItem(item)}

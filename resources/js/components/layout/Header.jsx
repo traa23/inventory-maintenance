@@ -1,6 +1,7 @@
 import React from "react";
 import { Link, router, usePage } from "@inertiajs/react";
 import { ChevronDown, LogOut, Shield, User } from "lucide-react";
+import { NotificationBell } from "./NotificationBell";
 import { AnimatedThemeToggler } from "@/components/ui/animated-theme-toggler";
 import { Avatar, AvatarFallback } from "@/components/ui/avatar";
 import { Button } from "@/components/ui/button";
@@ -74,7 +75,7 @@ export function Header({ breadcrumbs = [], autoReload = true }) {
             </div>
 
             {/* Right: Status badge & User Dropdown */}
-            <div className="flex items-center gap-3">
+            <div className="flex items-center gap-1.5 sm:gap-3">
                 {autoReload ? (
                     <div
                         className="hidden sm:flex items-center gap-2 rounded-full border border-emerald-500/20 bg-emerald-500/10 px-3 py-1 text-xs text-emerald-600 dark:text-emerald-400"
@@ -98,6 +99,7 @@ export function Header({ breadcrumbs = [], autoReload = true }) {
                     </div>
                 )}
 
+                <NotificationBell />
                 <AnimatedThemeToggler
                     title="Ganti mode gelap / terang"
                     className="inline-flex size-9 items-center justify-center rounded-lg text-muted-foreground transition-colors hover:bg-muted hover:text-foreground focus-visible:outline-2 focus-visible:outline-ring [&_svg]:size-[18px]"

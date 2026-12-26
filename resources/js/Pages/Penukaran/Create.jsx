@@ -22,6 +22,7 @@ import {
 } from "@/components/ui";
 import { QrCamera } from "@/components/shared/QrCamera";
 import { Workspace } from "@/components/layout/Workspace";
+import { barangOptions } from "@/lib/barang";
 import { priorityOptions, rows, today } from "@/lib/format";
 import { urls } from "@/lib/urls";
 
@@ -47,19 +48,7 @@ export default function PenukaranCreate({
     const picList = rows(pic).filter((item) => item.aktif !== false);
     const teknisiList = rows(teknisi).filter((item) => item.aktif !== false);
 
-    const barangOptions = barangList.map((item) => ({
-        value: item.id,
-        label: `${item.kode_barang ? `${item.kode_barang} · ` : ""}${item.nama_barang || item.nama}`,
-        nama: item.nama_barang || item.nama,
-        kode: item.kode_barang || "",
-        sublabel: [
-            `Kode: ${item.kode_barang || "—"}`,
-            item.part_number && `PN: ${item.part_number}`,
-            item.lokasi_rak && `Rak: ${item.lokasi_rak}`,
-            `Kategori: ${item.kategori || "Umum"}`,
-        ].filter(Boolean).join(" · "),
-        badge: item.stok_ready != null ? `Stok Ready: ${item.stok_ready}` : null,
-    }));
+    const barangChoices = barangOptions(barangList);
 
     const picOptions = picList.map((item) => ({
         value: item.id,
@@ -254,7 +243,7 @@ export default function PenukaranCreate({
                                     onValueChange={(v) =>
                                         setData("master_barang_id", v)
                                     }
-                                    options={barangOptions}
+                                    options={barangChoices}
                                     placeholder="Pilih & cari barang rusak..."
                                     searchPlaceholder="Ketik kode atau nama barang..."
                                     emptyMessage="Barang tidak ditemukan."
@@ -285,7 +274,7 @@ export default function PenukaranCreate({
                                     onValueChange={(v) =>
                                         setData("replacement_barang_id", v)
                                     }
-                                    options={barangOptions}
+                                    options={barangChoices}
                                     placeholder="Pilih & cari barang pengganti..."
                                     searchPlaceholder="Ketik kode atau nama barang..."
                                     emptyMessage="Barang tidak ditemukan."

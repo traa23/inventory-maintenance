@@ -11,6 +11,8 @@ use App\Http\Controllers\PicController;
 use App\Http\Controllers\ProfileController;
 use App\Http\Controllers\ReportController;
 use App\Http\Controllers\StockAdjustmentController;
+use App\Http\Controllers\StockCardController;
+use App\Http\Controllers\StockInController;
 use App\Http\Controllers\TeknisiController;
 use App\Http\Controllers\UserController;
 use App\Http\Controllers\WorkOrderController;
@@ -32,6 +34,8 @@ Route::middleware(HandleInertiaRequests::class)->group(function (): void {
         Route::get('/admin', [DashboardController::class, 'index'])->name('dashboard');
         Route::get('/admin/barang/export', [BarangController::class, 'export'])->name('barang.export')->middleware('can:manage-inventory');
         Route::get('/admin/barang', [BarangController::class, 'index'])->name('barang.index');
+        Route::get('/admin/barang/{barang}/kartu-stok', [StockCardController::class, 'show'])->name('barang.stock-card');
+        Route::get('/admin/barang/{barang}/kartu-stok/export', [StockCardController::class, 'export'])->name('barang.stock-card.export')->middleware('can:manage-inventory');
         Route::get('/admin/pic', [PicController::class, 'index'])->name('pic.index');
         Route::get('/admin/teknisi', [TeknisiController::class, 'index'])->name('teknisi.index');
 
@@ -64,6 +68,14 @@ Route::middleware(HandleInertiaRequests::class)->group(function (): void {
             Route::post('/admin/users', [UserController::class, 'store'])->name('users.store');
             Route::put('/admin/users/{user}', [UserController::class, 'update'])->name('users.update');
             Route::delete('/admin/users/{user}', [UserController::class, 'toggleActive'])->name('users.delete');
+        });
+
+        Route::get('/admin/barang-masuk', [StockInController::class, 'index'])->name('stock-in.index');
+        Route::middleware('can:manage-inventory')->group(function (): void {
+            Route::get('/admin/barang-masuk/create', [StockInController::class, 'create'])->name('stock-in.create');
+            Route::get('/admin/barang-masuk/export', [StockInController::class, 'export'])->name('stock-in.export');
+            Route::post('/admin/barang-masuk', [StockInController::class, 'store'])->name('stock-in.store');
+            Route::post('/admin/barang-masuk/{stockIn}/cancel', [StockInController::class, 'cancel'])->name('stock-in.cancel');
         });
 
         Route::get('/admin/penyesuaian-stok/export', [StockAdjustmentController::class, 'export'])->name('stock-adjustment.export')->middleware('can:manage-inventory');

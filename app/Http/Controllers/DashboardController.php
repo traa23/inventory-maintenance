@@ -24,8 +24,7 @@ class DashboardController extends Controller
             ->pluck('total', 'status');
 
         $lowStockItems = MasterBarang::query()
-            ->where('aktif', true)
-            ->whereColumn('stok_ready', '<=', 'min_stok')
+            ->lowStock()
             ->orderBy('stok_ready', 'asc')
             ->limit(10)
             ->get(['id', 'kode_barang', 'nama_barang', 'stok_ready', 'min_stok', 'satuan', 'lokasi_rak', 'kategori']);
@@ -46,7 +45,7 @@ class DashboardController extends Controller
             'recentTransactions' => TransaksiPenukaran::with(InventoryPresenter::PENUKARAN_ROW_RELATIONS)->latest()->limit(5)->get()->map(fn ($trx) => $this->presenter->penukaranRow($trx)),
             'recentWorkOrders' => WorkOrder::with(InventoryPresenter::WO_ROW_RELATIONS)->latest()->limit(5)->get()->map(fn ($wo) => $this->presenter->woRow($wo)),
             'alerts' => $lowStockItems,
-            'lowStockCount' => MasterBarang::where('aktif', true)->whereColumn('stok_ready', '<=', 'min_stok')->count(),
+            'lowStockCount' => MasterBarang::query()->lowStock()->count(),
             'canManage' => (bool) $request->user()?->aktif,
         ]);
     }

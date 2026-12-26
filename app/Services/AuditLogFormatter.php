@@ -5,6 +5,7 @@ namespace App\Services;
 use App\Models\MasterBarang;
 use App\Models\PicLapangan;
 use App\Models\StockAdjustment;
+use App\Models\StockIn;
 use App\Models\Teknisi;
 use App\Models\TransaksiPenukaran;
 use App\Models\User;
@@ -35,6 +36,8 @@ class AuditLogFormatter
         'wo.updated' => 'Perbarui Work Order',
         'wo.completed' => 'Selesaikan Work Order',
         'stock.adjusted' => 'Sesuaikan Stok',
+        'stock_in.created' => 'Catat Barang Masuk',
+        'stock_in.cancelled' => 'Batalkan Barang Masuk',
         'user.created' => 'Tambah Pengguna',
         'user.updated' => 'Ubah Pengguna',
         'user.activated' => 'Aktifkan Pengguna',
@@ -68,6 +71,7 @@ class AuditLogFormatter
         TransaksiPenukaran::class => ['label' => 'Transaksi Penukaran', 'name' => 'nomor_transaksi'],
         WorkOrder::class => ['label' => 'Work Order', 'name' => 'nomor_wo'],
         StockAdjustment::class => ['label' => 'Penyesuaian Stok', 'name' => null],
+        StockIn::class => ['label' => 'Barang Masuk', 'name' => 'nomor_masuk'],
         User::class => ['label' => 'Pengguna Sistem', 'name' => 'name'],
     ];
 
@@ -113,6 +117,8 @@ class AuditLogFormatter
         'barang_pengganti_id' => 'Pengganti',
         'stok_ready' => 'Stok ready',
         'selisih' => 'Selisih',
+        'pemasok' => 'Pemasok',
+        'nomor_dokumen' => 'Nomor dokumen',
         'min_stok' => 'Batas minimum',
         'lokasi_rak' => 'Lokasi rak',
         'spesifikasi' => 'Spesifikasi',

@@ -7,6 +7,7 @@ export const urls = {
     penukaran: "/admin/penukaran",
     wo: "/admin/wo",
     audit: "/admin/audit",
+    stockIn: "/admin/barang-masuk",
     opname: "/admin/penyesuaian-stok",
     laporan: "/admin/laporan",
     profile: "/admin/profile",

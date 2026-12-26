@@ -287,10 +287,17 @@ Seluruh 12 fitur berikut adalah fitur yang benar-benar aktif di sistem saat ini:
     - Eksklusif hanya untuk Administrator Utama (`admin@besmindo.com`). Akun lain diblokir HTTP 403 Forbidden.
     - Mengunduh file backup SQL mentah seluruh tabel dan data sistem (`GET /admin/backup/download`).
     - Cadangan otomatis harian berisi database dan foto (`.zip`), dapat juga dibuat manual (`POST /admin/backup`) dan diunduh (`GET /admin/backup/files/{file}`).
-11. **Profil Pengguna & Ganti Password (`/admin/profile`):**
+11. **Barang Masuk (`/admin/barang-masuk`):**
+    - Satu kedatangan bernomor `BM-[TahunBulan]-[Urutan]`, berisi satu atau beberapa barang; stok ready bertambah otomatis (tabel `stock_ins`).
+    - Pencatatan, pembatalan dengan alasan (`POST /admin/barang-masuk/{id}/cancel`), dan ekspor untuk admin dan supervisor. Operator hanya melihat.
+12. **Kartu Stok (`/admin/barang/{id}/kartu-stok`):**
+    - Riwayat stok ready beserta sisa stok, dihitung dari dokumen penukaran, WO selesai, penyesuaian, barang masuk, dan pembatalannya.
+13. **Lonceng Notifikasi:**
+    - Jumlah barang yang mencapai batas minimum dan WO terlambat, dengan tautan ke daftarnya.
+14. **Profil Pengguna & Ganti Password (`/admin/profile`):**
     - Edit profil (nama, email, departemen).
     - Ganti password dengan verifikasi password saat ini (`Hash::check`) dan konfirmasi password baru minimal 6 karakter.
-12. **Manajemen Pengguna / Users (`/admin/users`):**
+15. **Manajemen Pengguna / Users (`/admin/users`):**
     - Eksklusif hanya untuk Administrator Utama (`admin@besmindo.com`). Akun lain diblokir HTTP 403 Forbidden.
     - Tambah user baru (nama, email, password min 6, role: `admin`, `supervisor`, `operator`, departemen).
     - Edit user (nama, email, role, departemen, reset password).
@@ -311,6 +318,8 @@ Seluruh 12 fitur berikut adalah fitur yang benar-benar aktif di sistem saat ini:
 | **Ekspor Laporan CSV** | ✅ Akses Penuh | ✅ Akses Penuh | ✅ Akses Penuh | ❌ Dilarang (403) |
 | **Eksekusi Reversal Transaksi** | ✅ Akses Penuh | ✅ Akses Penuh | ✅ Butuh Alasan | ❌ Dilarang (403) |
 | **Eksekusi Penyesuaian Stok Opname** | ✅ Akses Penuh | ✅ Akses Penuh | ✅ Butuh Alasan | ❌ Dilarang (403) |
+| **Catat & Batalkan Barang Masuk** | ✅ Akses Penuh | ✅ Akses Penuh | ✅ Akses Penuh | ❌ Dilarang (403) |
+| **Lihat Barang Masuk & Kartu Stok** | ✅ Akses Penuh | ✅ Akses Penuh | ✅ Akses Penuh | ✅ Akses Penuh |
 | **Lihat Log Audit Sistem (`/admin/audit`)** | ✅ Akses Penuh | ❌ Dilarang (403) | ❌ Dilarang (403) | ❌ Dilarang (403) |
 | **Kelola Pengguna (Users CRUD)** | ✅ Akses Penuh | ❌ Dilarang (403) | ❌ Dilarang (403) | ❌ Dilarang (403) |
 | **Cadangan Database (Backup SQL)** | ✅ Akses Penuh | ❌ Dilarang (403) | ❌ Dilarang (403) | ❌ Dilarang (403) |
