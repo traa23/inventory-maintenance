@@ -1,8 +1,8 @@
 import React from "react";
 import { Head, usePoll } from "@inertiajs/react";
 import { SidebarProvider, SidebarInset } from "@/components/ui/sidebar";
-import { AppSidebar } from "./sidebar";
-import { Header } from "./header";
+import { AppSidebar } from "./AppSidebar";
+import { Header } from "./Header";
 
 function AutoReloader({ interval = 4000 }) {
     usePoll(

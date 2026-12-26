@@ -14,7 +14,8 @@ import {
     TableHeader,
     TableRow,
 } from "@/components/ui";
-import { fmtNumber, Workspace } from "@/components/Workspace";
+import { Workspace } from "@/components/layout/Workspace";
+import { fmtNumber } from "@/lib/format";
 
 export default function BackupIndex({ database = {}, tables = [] }) {
     return (

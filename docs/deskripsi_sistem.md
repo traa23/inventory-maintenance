@@ -36,7 +36,7 @@
 
 ## 1. STATUS INTEGRITAS SISTEM & GARANSI 100% KESAMAAN
 
-Dokumen ini disusun berdasarkan hasil audit mendalam terhadap seluruh berkas kode controller (`InventoryController.php`, `InventoryPageController.php`, `InventoryDocumentController.php`, `AuthenticatedSessionController.php`), model data, dan skema database yang saat ini beroperasi di sistem Laravel Anda.
+Dokumen ini disusun berdasarkan hasil audit mendalam terhadap seluruh berkas kode controller (`app/Http/Controllers`, satu controller per fitur), model data, dan skema database yang saat ini beroperasi di sistem Laravel Anda.
 
 > ⚠️ **Prinsip Utama:** Tidak ada fitur yang diada-adakan (*no hallucinated features*), dan tidak ada satupun aturan keamanan, validasi, rumus, atau alur kerja yang dihilangkan. Seluruh logika di bawah ini wajib direplikasi secara identik pada proyek baru berbasis **React + Supabase**.
 
@@ -125,7 +125,7 @@ Sistem menerapkan **7 Lapis Pengamanan Ketat** (*Defense-in-Depth*):
 - **Otorisasi Backend (Middleware `EnsureSuperAdmin`):**
   - Seluruh rute `/admin/audit`, `/admin/users`, `/admin/backup`, `/admin/backup/download` dilindungi oleh middleware `super_admin`.
   - Jika pengguna yang masuk bukan Super Admin (meskipun memiliki peran `admin`, `supervisor`, atau `operator`), request seketika **DITOLAK dengan status HTTP 403 Forbidden**.
-  - Pemeriksaan berlapis (*Defense in Depth*) juga disematkan di tingkat Controller (`InventoryController.php` dan `InventoryPageController.php`).
+  - Pemeriksaan berlapis (*Defense in Depth*) juga disematkan di tingkat Controller (`AuditController.php`, `UserController.php`, dan `BackupController.php`).
 - **Otorisasi Frontend (Sidebar Navigation):**
   - Komponen `AppSidebar` memeriksa `auth.is_super_admin` pengguna yang sedang login.
   - Bagian menu navigasi **"Keamanan & Pengaturan"** (Audit Trail, Kelola Pengguna, Cadangan Database) **disembunyikan sepenuhnya** dari sidebar untuk semua akun selain Super Admin.

@@ -4,7 +4,6 @@ import {
     ArrowRight,
     Boxes,
     ClipboardCheck,
-    Clock3,
     PackageCheck,
     Plus,
     TriangleAlert,
@@ -25,15 +24,11 @@ import {
     TableHeader,
     TableRow,
 } from "@/components/ui";
-import {
-    Empty,
-    fmtDate,
-    fmtNumber,
-    rows,
-    Status,
-    urls,
-    Workspace,
-} from "@/components/Workspace";
+import { Workspace } from "@/components/layout/Workspace";
+import { Empty } from "@/components/shared/Empty";
+import { Status } from "@/components/shared/Status";
+import { fmtDate, fmtNumber, rows } from "@/lib/format";
+import { urls } from "@/lib/urls";
 
 export default function Dashboard({
     stats = {},

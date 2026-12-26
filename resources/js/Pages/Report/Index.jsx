@@ -1,7 +1,6 @@
 import React, { useState } from "react";
 import { router } from "@inertiajs/react";
 import {
-    Calendar,
     FileSpreadsheet,
     Filter,
 } from "lucide-react";
@@ -9,7 +8,6 @@ import {
     Button,
     Card,
     CardContent,
-    Field,
     Input,
     Select,
     SelectContent,
@@ -23,7 +21,12 @@ import {
     TableHeader,
     TableRow,
 } from "@/components/ui";
-import { Empty, fmtDate, fmtNumber, Pagination, rows, Status, useCanManageInventory, Workspace } from "@/components/Workspace";
+import { Workspace } from "@/components/layout/Workspace";
+import { Empty } from "@/components/shared/Empty";
+import { Pagination } from "@/components/shared/Pagination";
+import { Status } from "@/components/shared/Status";
+import { useCanManageInventory } from "@/hooks/use-can-manage-inventory";
+import { fmtDate, fmtNumber, rows } from "@/lib/format";
 
 export default function ReportIndex({
     type = "penukaran",

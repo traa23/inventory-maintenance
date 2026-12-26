@@ -1,6 +1,6 @@
 import React, { useState } from "react";
 import { Link, useForm } from "@inertiajs/react";
-import { ArrowLeft, Camera, CheckCircle2, CircleAlert, Info, QrCode, Scan, X } from "lucide-react";
+import { ArrowLeft, Camera, CircleAlert, Info, QrCode, Scan, X } from "lucide-react";
 import {
     AppSelect,
     Button,
@@ -20,8 +20,10 @@ import {
     SearchableSelect,
     Textarea,
 } from "@/components/ui";
-import { QrCamera } from "@/components/QrCamera";
-import { rows, urls, Workspace } from "@/components/Workspace";
+import { QrCamera } from "@/components/shared/QrCamera";
+import { Workspace } from "@/components/layout/Workspace";
+import { rows } from "@/lib/format";
+import { urls } from "@/lib/urls";
 
 export default function PenukaranCreate({
     barang = [],

@@ -38,8 +38,8 @@ class IndonesianValidationTest extends TestCase
     {
         $names = require lang_path('id/validation.php');
         $source = '';
-        foreach (['InventoryController', 'InventoryPageController', 'Auth/AuthenticatedSessionController'] as $controller) {
-            $source .= file_get_contents(app_path("Http/Controllers/{$controller}.php"));
+        foreach ([...glob(app_path('Http/Controllers/*.php')), ...glob(app_path('Http/Controllers/*/*.php'))] as $controller) {
+            $source .= file_get_contents($controller);
         }
         preg_match_all("/'([a-z_.*]+)' => \[(?:'(?:required|nullable|sometimes|prohibited|image)\b|Rule::)/", $source, $fields);
 

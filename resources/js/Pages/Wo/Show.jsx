@@ -12,9 +12,12 @@ import {
     Field,
     Textarea,
 } from "@/components/ui";
-import { confirmAction } from "@/components/ConfirmDialog";
-import { photoError, PhotoPicker } from "@/components/PhotoPicker";
-import { fmtDate, Status, urls, Workspace } from "@/components/Workspace";
+import { confirmAction } from "@/components/shared/ConfirmDialog";
+import { photoError, PhotoPicker } from "@/components/shared/PhotoPicker";
+import { Workspace } from "@/components/layout/Workspace";
+import { Status } from "@/components/shared/Status";
+import { fmtDate } from "@/lib/format";
+import { urls } from "@/lib/urls";
 
 const MAX_AFTER_PHOTOS = 3;
 
@@ -27,7 +30,7 @@ const Info = ({ label, value }) => (
     </div>
 );
 
-export default function WoShow({ workOrder, teknisi = [], canManage = true }) {
+export default function WoShow({ workOrder, canManage = true }) {
     const wo = workOrder || {},
         trx = wo.transaksi_penukaran || wo.penukaran,
         item = wo.master_barang || wo.barang,

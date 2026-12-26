@@ -9,7 +9,7 @@ use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Storage;
 use Symfony\Component\HttpFoundation\Response;
 
-class InventoryDocumentController extends Controller
+class DocumentController extends Controller
 {
     public function workOrder(WorkOrder $workOrder): Response
     {

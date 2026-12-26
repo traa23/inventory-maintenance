@@ -9,7 +9,6 @@ import {
     RotateCcw,
 } from "lucide-react";
 import {
-    Badge,
     Button,
     Card,
     CardContent,
@@ -25,7 +24,11 @@ import {
     Field,
     Textarea,
 } from "@/components/ui";
-import { fmtDate, Status, urls, useCanManageInventory, Workspace } from "@/components/Workspace";
+import { Workspace } from "@/components/layout/Workspace";
+import { Status } from "@/components/shared/Status";
+import { useCanManageInventory } from "@/hooks/use-can-manage-inventory";
+import { fmtDate } from "@/lib/format";
+import { urls } from "@/lib/urls";
 
 const Line = ({ label, value }) => (
     <div className="flex justify-between gap-4 border-b border-border py-2.5 text-sm">

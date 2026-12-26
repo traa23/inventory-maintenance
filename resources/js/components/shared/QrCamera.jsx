@@ -1,6 +1,6 @@
 import React, { useEffect, useRef } from "react";
 import jsQR from "jsqr";
-import { Button } from "./ui";
+import { Button } from "@/components/ui";
 
 const SCAN_INTERVAL_MS = 150;
 

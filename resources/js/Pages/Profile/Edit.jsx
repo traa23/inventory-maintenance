@@ -1,6 +1,6 @@
 import React from "react";
 import { useForm } from "@inertiajs/react";
-import { KeyRound, Shield, User } from "lucide-react";
+import { KeyRound, User } from "lucide-react";
 import {
     Button,
     Card,
@@ -12,7 +12,7 @@ import {
     Field,
     Input,
 } from "@/components/ui";
-import { Workspace } from "@/components/Workspace";
+import { Workspace } from "@/components/layout/Workspace";
 
 export default function ProfileEdit({ user = {} }) {
     const profileForm = useForm({

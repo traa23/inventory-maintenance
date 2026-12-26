@@ -1,6 +1,6 @@
 import React, { useEffect, useState } from "react";
 import { Link, router } from "@inertiajs/react";
-import { ArrowRight, FileSpreadsheet, FileText, Plus, Printer } from "lucide-react";
+import { ArrowRight, FileSpreadsheet, Plus, Printer } from "lucide-react";
 import {
     Button,
     Card,
@@ -12,18 +12,14 @@ import {
     TableHeader,
     TableRow,
 } from "@/components/ui";
-import {
-    Empty,
-    fmtDate,
-    fmtNumber,
-    Pagination,
-    rows,
-    SearchBox,
-    Status,
-    urls,
-    useCanManageInventory,
-    Workspace,
-} from "@/components/Workspace";
+import { Workspace } from "@/components/layout/Workspace";
+import { Empty } from "@/components/shared/Empty";
+import { Pagination } from "@/components/shared/Pagination";
+import { SearchBox } from "@/components/shared/SearchBox";
+import { Status } from "@/components/shared/Status";
+import { useCanManageInventory } from "@/hooks/use-can-manage-inventory";
+import { fmtDate, fmtNumber, rows } from "@/lib/format";
+import { urls } from "@/lib/urls";
 
 export default function PenukaranIndex({
     penukaran = [],

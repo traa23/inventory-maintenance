@@ -1,6 +1,6 @@
 import React from "react";
 import { Head, useForm, usePage } from "@inertiajs/react";
-import { Activity, Lock, Mail } from "lucide-react";
+import { Lock, Mail } from "lucide-react";
 import {
     Button,
     Card,

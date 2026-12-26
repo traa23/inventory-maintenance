@@ -26,8 +26,12 @@ import {
     TableHeader,
     TableRow,
 } from "@/components/ui";
-import { confirmAction } from "@/components/ConfirmDialog";
-import { Empty, Pagination, rows, SearchBox, Workspace } from "@/components/Workspace";
+import { confirmAction } from "@/components/shared/ConfirmDialog";
+import { Workspace } from "@/components/layout/Workspace";
+import { Empty } from "@/components/shared/Empty";
+import { Pagination } from "@/components/shared/Pagination";
+import { SearchBox } from "@/components/shared/SearchBox";
+import { rows } from "@/lib/format";
 
 export default function UserIndex({ users = [], filters = {}, canManage = true, auth = {} }) {
     const [search, setSearch] = useState(filters.search || "");

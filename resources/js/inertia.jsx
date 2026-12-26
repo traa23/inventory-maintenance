@@ -1,7 +1,7 @@
 import { createInertiaApp } from "@inertiajs/react";
 import { createRoot } from "react-dom/client";
-import { ConfirmDialog } from "@/components/ConfirmDialog";
-import { Notifications } from "@/components/Notifications";
+import { ConfirmDialog } from "@/components/shared/ConfirmDialog";
+import { Notifications } from "@/components/shared/Notifications";
 
 createInertiaApp({
     resolve: (name) => {

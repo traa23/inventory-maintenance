@@ -2,45 +2,22 @@
 
 namespace Tests\Feature;
 
-use App\Http\Controllers\InventoryController;
 use App\Models\MasterBarang;
 use App\Models\PicLapangan;
 use App\Models\Teknisi;
 use App\Models\TransaksiPenukaran;
 use App\Models\User;
 use App\Services\InventoryService;
+use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Http\UploadedFile;
 use Illuminate\Support\Facades\DB;
-use Illuminate\Support\Facades\Route;
 use Illuminate\Support\Facades\Storage;
 use Illuminate\Validation\ValidationException;
 use Tests\TestCase;
 
 class InventoryBackendTest extends TestCase
 {
-    protected function setUp(): void
-    {
-        parent::setUp();
-        // Laragon's PHP has pdo_mysql but no pdo_sqlite; never truncate the existing DB.
-        config()->set('database.default', 'mysql');
-        config()->set('database.connections.mysql.database', 'inventory-maintenance');
-        DB::purge('mysql');
-        DB::beginTransaction();
-        Route::middleware('web')->prefix('test-inventory')->group(function () {
-            Route::get('barang', [InventoryController::class, 'indexBarang']);
-            Route::post('barang', [InventoryController::class, 'storeBarang']);
-            Route::put('barang/{barang}', [InventoryController::class, 'updateBarang']);
-            Route::post('penukaran', [InventoryController::class, 'storePenukaran']);
-            Route::post('wo/{workOrder}/complete', [InventoryController::class, 'completeWorkOrder']);
-            Route::get('wo/{workOrder}/print', [InventoryController::class, 'printWorkOrder']);
-        });
-    }
-
-    protected function tearDown(): void
-    {
-        DB::rollBack();
-        parent::tearDown();
-    }
+    use RefreshDatabase;
 
     private function fixtures(): array
     {
@@ -117,11 +94,11 @@ class InventoryBackendTest extends TestCase
     public function test_http_authorization_and_required_photos(): void
     {
         $f = $this->fixtures();
-        $this->getJson('/test-inventory/barang')->assertForbidden();
+        $this->getJson('/admin/barang')->assertUnauthorized();
         $this->actingAs($f['user']);
-        $this->getJson('/test-inventory/barang')->assertOk();
+        $this->getJson('/admin/barang')->assertOk();
         // foto_before is now optional; when omitted, the exchange succeeds
-        $this->postJson('/test-inventory/penukaran', [
+        $this->postJson('/admin/penukaran', [
             'master_barang_id' => $f['broken']->id,
             'replacement_barang_id' => $f['replacement']->id,
             'pic_lapangan_id' => $f['pic']->id,
@@ -131,10 +108,10 @@ class InventoryBackendTest extends TestCase
         $this->assertSame(1, $f['replacement']->fresh()->stok_ready);
         $f['user']->update(['role' => 'operator']);
         // Operators can read items, but the real route only lets admins and supervisors change them
-        $this->getJson('/test-inventory/barang')->assertOk();
+        $this->getJson('/admin/barang')->assertOk();
         $this->postJson('/admin/barang', ['kode_barang' => 'OP-ITEM-'.uniqid(), 'nama_barang' => 'Operator Item', 'satuan' => 'unit'])->assertForbidden();
         $f['user']->update(['role' => 'admin', 'aktif' => false]);
-        $this->getJson('/test-inventory/barang')->assertForbidden();
+        $this->getJson('/admin/barang')->assertForbidden();
     }
 
     public function test_http_exchange_and_completion_with_image_uploads(): void
@@ -142,7 +119,7 @@ class InventoryBackendTest extends TestCase
         Storage::fake('local');
         $f = $this->fixtures();
         $this->actingAs($f['user']);
-        $response = $this->post('/test-inventory/penukaran', [
+        $response = $this->post('/admin/penukaran', [
             'master_barang_id' => $f['broken']->id,
             'replacement_barang_id' => $f['replacement']->id,
             'pic_lapangan_id' => $f['pic']->id,
@@ -152,18 +129,18 @@ class InventoryBackendTest extends TestCase
         ], ['Accept' => 'application/json'])->assertCreated();
         Storage::disk('local')->assertExists($response->json('foto_before'));
         $woId = $response->json('work_order.id');
-        $this->get("/test-inventory/wo/{$woId}/print")->assertOk()->assertSee('WORK ORDER MAINTENANCE');
+        $this->get("/admin/wo/{$woId}/print")->assertOk()->assertHeader('Content-Type', 'application/pdf');
         // rincian_perbaikan and hasil are strictly required
-        $this->postJson("/test-inventory/wo/{$woId}/complete", [
+        $this->postJson("/admin/wo/{$woId}/handover", [
             'hasil' => 'berhasil',
         ])->assertUnprocessable()->assertJsonValidationErrors('rincian_perbaikan');
 
-        $this->postJson("/test-inventory/wo/{$woId}/complete", [
+        $this->postJson("/admin/wo/{$woId}/handover", [
             'rincian_perbaikan' => 'Diganti sparepart',
         ])->assertUnprocessable()->assertJsonValidationErrors('hasil');
 
         // foto_after is optional upon completion
-        $closed = $this->post("/test-inventory/wo/{$woId}/complete", [
+        $closed = $this->post("/admin/wo/{$woId}/handover", [
             'hasil' => 'berhasil',
             'rincian_perbaikan' => 'Diganti sparepart',
             'foto_after' => [UploadedFile::fake()->image('after.jpg')],
@@ -214,7 +191,7 @@ class InventoryBackendTest extends TestCase
         $this->actingAs($f['user']);
         $barang = $f['replacement'];
 
-        $res = $this->putJson("/test-inventory/barang/{$barang->id}", [
+        $res = $this->putJson("/admin/barang/{$barang->id}", [
             'nama_barang' => 'Drill Pipe Updated',
             'satuan' => 'unit',
             'min_stok' => 12,

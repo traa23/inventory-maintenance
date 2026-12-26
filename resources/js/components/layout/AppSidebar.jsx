@@ -16,7 +16,6 @@ import {
 import {
     Sidebar,
     SidebarContent,
-    SidebarFooter,
     SidebarGroup,
     SidebarGroupContent,
     SidebarGroupLabel,
@@ -108,7 +107,6 @@ export const navGroups = [
 
 export function AppSidebar(props) {
     const { auth = {} } = usePage().props;
-    const user = auth.user || {};
     const isSuperAdmin = Boolean(auth.is_super_admin);
     const currentUrl = usePage().url?.split("?")[0] || "";
 
@@ -198,6 +196,3 @@ export function AppSidebar(props) {
         </Sidebar>
     );
 }
-
-// Backward-compatibility export
-export { AppSidebar as Sidebar };

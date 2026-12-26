@@ -1,6 +1,6 @@
 import React from "react";
 import { Link, router, usePage } from "@inertiajs/react";
-import { ChevronDown, LogOut, Search, Shield, User } from "lucide-react";
+import { ChevronDown, LogOut, Shield, User } from "lucide-react";
 import { AnimatedThemeToggler } from "@/components/ui/animated-theme-toggler";
 import { Avatar, AvatarFallback } from "@/components/ui/avatar";
 import { Button } from "@/components/ui/button";
